@@ -31,14 +31,15 @@ import (
 // menu command key is Control and modifiers read "Ctrl+Shift+" (mod.SetPlatformNeutral), the wheel multiplier is the
 // Windows/Linux one, menus and file dialogs are the in-window ones, the application menu has no macOS-only entries,
 // the quit item is "Exit", title icons are recorded even on macOS, and accessibility follows Linux's answers
-// (headlessAXPolicy). A request to open a URL in the browser is recorded for OpenedURLs() rather than carried out.
+// (headlessAXPolicy). Text is not hinted, so it has the same size everywhere. A request to open a URL in the browser is
+// recorded for OpenedURLs() rather than carried out.
 // The secrets package is given a fresh in-memory store, so a session never touches the user's real one.
 //
 // A session is not tied to the life of the process: Start() returns when the session ends, so one test binary can run
 // several sessions one after another. Everything a session touches that outlives it — the window list, the task queue,
-// the startup option callbacks, the theme state, the built-in cursors, the modifier convention, the wheel multiplier,
-// the accessibility answers — is reset when it ends, so the next session starts from the same clean slate the first one
-// did.
+// the startup option callbacks, the theme state, the built-in cursors, the modifier convention, the text hinting, the
+// wheel multiplier, the accessibility answers — is reset when it ends, so the next session starts from the same clean
+// slate the first one did.
 //
 // The secret store deliberately survives: the session's in-memory one stays in use after it ends, until the next
 // session replaces it with a fresh one, so that a goroutine the application started, which may outlive the session,
@@ -181,6 +182,8 @@ type HeadlessScreen struct {
 	priorCursorChangedCallbacks []*func()
 	priorCursorSettings         *cursorSettings
 	priorMenuFactory            MenuFactory
+	// priorTextFitting is the currentTextFitting from before the session, which finish() puts back.
+	priorTextFitting *textFitting
 	// priorStdActions holds the cached standard actions (see stdActions) from before the session, which finish() puts
 	// back.
 	priorStdActions []*Action
@@ -466,6 +469,7 @@ func (s *headlessState) finish() {
 	}
 	s.priorStdActions = nil
 	mod.SetPlatformNeutral(s.priorPlatformNeutral)
+	currentTextFitting.Store(s.priorTextFitting)
 	MouseWheelMultiplier = s.priorMouseWheelMultiplier
 	s.priorAXPolicy.apply()
 	// The built-in cursors a headless session hands out are inert and deliberately not recorded in cursorList, so

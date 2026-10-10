@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/richardwilkes/canvas/font"
 	"github.com/richardwilkes/toolbox/v3/errs"
 	"github.com/richardwilkes/toolbox/v3/xos"
 	"github.com/richardwilkes/toolbox/v3/xreflect"
@@ -53,6 +54,7 @@ func nativeLateInit() {
 	// The portal is the modern cross-desktop standard; XSETTINGS covers desktops that do not implement it.
 	x11Conn.InitXSettings()
 	linuxRecomputeTextPixelGeometry()
+	currentTextFitting.Store(nativeTextFitting())
 	if value, ok := x11.ReadColorScheme(); ok {
 		linuxPortalValue.Store(value)
 		linuxPortalHasValue.Store(true)
@@ -200,6 +202,41 @@ func linuxPixelGeometryFromRGBA(xsettings, xresource string) PixelGeometry {
 		}
 	}
 	return PixelGeometryUnknown
+}
+
+// nativeTextFitting is what the desktop has configured for text. That takes the connection to the X server, so before
+// Start it is what a desktop that has configured nothing gets.
+func nativeTextFitting() *textFitting {
+	if x11Conn == nil {
+		return linuxTextFitting("", "", 1)
+	}
+	scale, err := x11Conn.ContentScale()
+	if err != nil {
+		scale = 1
+	}
+	return linuxTextFitting(x11Conn.XSettingsHintStyle(), x11Conn.XResourceHintStyle(), scale)
+}
+
+// linuxTextFitting maps the desktop's hint style settings, each a fontconfig name or number or empty when not set, to
+// how Qt fits text for them, with XSETTINGS winning over the X resource as it does for the subpixel layout. Medium and
+// full hinting space glyphs by whole pixels, but not on a scaled display, as text is laid out before it is scaled and
+// the pixels would not be the screen's. Slight hinting, the default, spaces them as designed. FreeType does that one
+// with its auto-hinter, which there is none of here, so the font's instructions stand in for it: as FreeType runs them,
+// they too move the outlines little but vertically.
+func linuxTextFitting(xsettings, xresource string, scale float32) *textFitting {
+	fitting := &textFitting{hinting: font.HintingFull, style: font.HintingStyleClassic}
+	for _, hintStyle := range []string{xsettings, xresource} {
+		switch hintStyle {
+		case "hintnone", "0":
+			return unhintedText()
+		case "hintslight", "1":
+			return fitting
+		case "hintmedium", "2", "hintfull", "3":
+			fitting.wholePixels = scale == 1
+			return fitting
+		}
+	}
+	return fitting
 }
 
 func nativeDoubleClickInterval() time.Duration {

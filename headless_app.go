@@ -117,6 +117,7 @@ func (s *headlessState) beginStartup() error {
 	// and take the standard actions out of the way, since any built before the session carry the host's menu command
 	// key.
 	s.priorPlatformNeutral = mod.SetPlatformNeutral(true)
+	s.priorTextFitting = currentTextFitting.Swap(unhintedText())
 	s.priorMouseWheelMultiplier = MouseWheelMultiplier
 	MouseWheelMultiplier = platformNeutralMouseWheelMultiplier
 	s.priorAXPolicy = currentAXPolicy()

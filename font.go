@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/richardwilkes/canvas/font"
 	"github.com/richardwilkes/canvas/textblob"
@@ -88,7 +89,8 @@ type internalFont struct {
 
 type fontImpl struct {
 	face    *FontFace
-	font    *font.Font
+	font    *font.Font // without the text fitting, which canvasFont adds
+	fitted  atomic.Pointer[fittedFont]
 	metrics font.Metrics
 	size    float32
 }
@@ -130,7 +132,7 @@ func (f *fontImpl) RunesToGlyphs(r []rune) []uint16 {
 
 func (f *fontImpl) GlyphWidth(glyph uint16) float32 {
 	widths := make([]float32, 1)
-	f.font.GlyphWidths([]uint16{glyph}, widths)
+	f.canvasFont().GlyphWidths([]uint16{glyph}, widths)
 	return widths[0]
 }
 
@@ -139,7 +141,7 @@ func (f *fontImpl) GlyphWidths(glyphs []uint16) []float32 {
 		return nil
 	}
 	widths := make([]float32, len(glyphs))
-	f.font.GlyphWidths(glyphs, widths)
+	f.canvasFont().GlyphWidths(glyphs, widths)
 	return widths
 }
 
@@ -147,19 +149,29 @@ func (f *fontImpl) SimpleWidth(str string) float32 {
 	if str == "" {
 		return 0
 	}
-	return f.font.MeasureText([]byte(str), font.TextEncodingUTF8, nil, nil)
+	return f.canvasFont().MeasureText([]byte(str), font.TextEncodingUTF8, nil, nil)
 }
 
 func (f *fontImpl) TextBlobPosH(glyphs []uint16, positions []float32, y float32) *textblob.Blob {
 	builder := textblob.NewBuilder()
-	buffer := builder.AllocRunPosH(f.font, len(glyphs), y, nil)
+	buffer := builder.AllocRunPosH(f.canvasFont(), len(glyphs), y, nil)
 	copy(buffer.Glyphs, glyphs)
 	copy(buffer.Pos, positions)
 	return builder.Make()
 }
 
+// canvasFont returns the font to measure and draw with, which is set up for the current text fitting.
 func (f *fontImpl) canvasFont() *font.Font {
-	return f.font
+	fitting := activeTextFitting()
+	if fitted := f.fitted.Load(); fitted != nil && fitted.fitting == fitting {
+		return fitted.font
+	}
+	cf := *f.font
+	cf.SetHinting(fitting.hinting)
+	cf.SetHintingStyle(fitting.style)
+	cf.SetLinearMetrics(!fitting.wholePixels)
+	f.fitted.Store(&fittedFont{fitting: fitting, font: &cf})
+	return &cf
 }
 
 func (f *fontImpl) Descriptor() FontDescriptor {
@@ -176,6 +188,8 @@ func (f *fontImpl) Descriptor() FontDescriptor {
 }
 
 func init() {
+	currentTextFitting.Store(nativeTextFitting())
+
 	const fontDir = "resources/fonts"
 	entries, err := fontFS.ReadDir(fontDir)
 	if err != nil {

@@ -30,10 +30,19 @@ const (
 // xSettingRGBA names the setting that holds the subpixel layout for text.
 const xSettingRGBA = "Xft/RGBA"
 
+// xSettingHintStyle names the setting that holds how strongly text is hinted.
+const xSettingHintStyle = "Xft/HintStyle"
+
+// xftHintNone is the hint style of text that is not hinted.
+const xftHintNone = "hintnone"
+
 // xSettings holds the state needed to read and watch the XSETTINGS manager.
 type xSettings struct {
 	// rgba is the Xft/RGBA value ("rgb", "bgr", "vrgb", "vbgr" or "none"), or empty if the manager does not say.
-	rgba      string
+	rgba string
+	// hintStyle is the Xft/HintStyle value ("hintnone", "hintslight", "hintmedium" or "hintfull"), or empty if the
+	// manager does not say.
+	hintStyle string
 	selection Atom
 	settings  Atom
 	manager   Atom
@@ -46,6 +55,7 @@ type xSettings struct {
 func (xs *xSettings) forget() {
 	xs.ok = false
 	xs.rgba = ""
+	xs.hintStyle = ""
 }
 
 // InitXSettings locates the XSETTINGS manager, subscribes to changes on it, and reads the initial value. It is safe to
@@ -129,6 +139,16 @@ func (c *Conn) XSettingsRGBA() string {
 	return c.xset.rgba
 }
 
+// XSettingsHintStyle returns the hint style the desktop has published for text as Xft/HintStyle -- "hintnone",
+// "hintslight", "hintmedium" or "hintfull" -- or the empty string if it has not published one. It is "hintnone" if
+// Xft/Hinting turns hinting off.
+func (c *Conn) XSettingsHintStyle() string {
+	if c.xset == nil {
+		return ""
+	}
+	return c.xset.hintStyle
+}
+
 // RefreshXSettings re-reads the XSETTINGS property and reports whether the dark-mode state changed. Call this when a
 // PropertyNotify is received for the manager window.
 func (c *Conn) RefreshXSettings() (changed bool) {
@@ -153,14 +173,15 @@ func (c *Conn) readXSettings() {
 		xs.forget()
 		return
 	}
-	xs.dark, xs.ok, xs.rgba = parseXSettings(value)
+	xs.dark, xs.ok, xs.rgba, xs.hintStyle = parseXSettings(value)
 }
 
-// parseXSettings decodes an XSETTINGS property blob, determining whether a dark theme is active and what subpixel
-// layout, if any, text is to be rendered for. The layout is the empty string when the blob does not give one.
-func parseXSettings(b []byte) (dark, ok bool, rgba string) {
+// parseXSettings decodes an XSETTINGS property blob, determining whether a dark theme is active, what subpixel layout,
+// if any, text is to be rendered for, and how strongly it is to be hinted. The layout and the hint style are the empty
+// string when the blob does not give them.
+func parseXSettings(b []byte) (dark, ok bool, rgba, hintStyle string) {
 	if len(b) < 12 {
-		return false, false, ""
+		return false, false, "", ""
 	}
 	littleEndian := b[0] == 0 // CARD8 byte-order: 0 = LSBFirst, 1 = MSBFirst.
 	u16 := func(p int) uint16 {
@@ -178,7 +199,7 @@ func parseXSettings(b []byte) (dark, ok bool, rgba string) {
 
 	count := u32(8)
 	pos := 12
-	var preferDark, themeDark, found, noAntialias bool
+	var preferDark, themeDark, found, noAntialias, noHinting bool
 loop:
 	for range count {
 		if pos+4 > len(b) {
@@ -208,6 +229,9 @@ loop:
 			if name == "Xft/Antialias" {
 				noAntialias = u32(pos) == 0
 			}
+			if name == "Xft/Hinting" {
+				noHinting = u32(pos) == 0
+			}
 			pos += 4
 		case xSettingsTypeString:
 			if pos+4 > len(b) {
@@ -228,21 +252,27 @@ loop:
 			if name == xSettingRGBA {
 				rgba = string(b[pos : pos+valLen])
 			}
+			if name == xSettingHintStyle {
+				hintStyle = string(b[pos : pos+valLen])
+			}
 			pos = align4(pos + valLen)
 		case xSettingsTypeColor:
 			pos += 8
 		default:
-			return false, false, "" // Unknown setting type; we cannot safely continue parsing.
+			return false, false, "", "" // Unknown setting type; we cannot safely continue parsing.
 		}
 	}
 	if noAntialias {
 		// With anti-aliasing off altogether there is nothing to place on a subpixel, whatever the layout is said to be.
 		rgba = "none"
 	}
-	if !found {
-		return false, false, rgba
+	if noHinting {
+		hintStyle = xftHintNone
 	}
-	return preferDark || themeDark, true, rgba
+	if !found {
+		return false, false, rgba, hintStyle
+	}
+	return preferDark || themeDark, true, rgba, hintStyle
 }
 
 // XResourceRGBA returns the subpixel layout given for text by the Xft.rgba X resource, which is where KDE and a
@@ -250,6 +280,13 @@ loop:
 // turns anti-aliasing off, and the empty string if the layout is not set.
 func (c *Conn) XResourceRGBA() string {
 	return parseXResourceRGBA(c.xResources())
+}
+
+// XResourceHintStyle returns the hint style given for text by the Xft.hintstyle X resource, in the same terms as
+// XSettingsHintStyle or as fontconfig's number for it, 0 to 3. It is "hintnone" if the Xft.hinting resource turns
+// hinting off, and the empty string if the style is not set.
+func (c *Conn) XResourceHintStyle() string {
+	return parseXResourceHintStyle(c.xResources())
 }
 
 // xResources returns the text of the X resource database, or the empty string if there is none.
@@ -268,6 +305,14 @@ func parseXResourceRGBA(resources string) string {
 		return "none"
 	}
 	return strings.ToLower(xftResource(resources, "rgba"))
+}
+
+// parseXResourceHintStyle picks the hint style out of the text of an X resource database.
+func parseXResourceHintStyle(resources string) string {
+	if xftFalse(xftResource(resources, "hinting")) {
+		return xftHintNone
+	}
+	return strings.ToLower(xftResource(resources, "hintstyle"))
 }
 
 // xftResource returns the value the text of an X resource database gives for Xft.option, read as Xft does: from the

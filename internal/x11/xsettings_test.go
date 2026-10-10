@@ -52,7 +52,7 @@ func xSettingsBlob(order binary.AppendByteOrder, ints map[string]uint32, strs ma
 func TestParseXSettingsRGBA(t *testing.T) {
 	c := check.New(t)
 	for _, order := range []binary.AppendByteOrder{binary.LittleEndian, binary.BigEndian} {
-		dark, ok, rgba := parseXSettings(xSettingsBlob(order,
+		dark, ok, rgba, _ := parseXSettings(xSettingsBlob(order,
 			map[string]uint32{"Xft/Antialias": 1, "Xft/DPI": 98304},
 			map[string]string{"Net/ThemeName": "Adwaita-dark", xSettingRGBA: "bgr", "Xft/HintStyle": "hintslight"}))
 		c.True(ok)
@@ -60,26 +60,26 @@ func TestParseXSettingsRGBA(t *testing.T) {
 		c.Equal("bgr", rgba)
 
 		// GNOME's default: grayscale anti-aliasing, published as a layout of "none".
-		_, _, rgba = parseXSettings(xSettingsBlob(order, map[string]uint32{"Xft/Antialias": 1},
+		_, _, rgba, _ = parseXSettings(xSettingsBlob(order, map[string]uint32{"Xft/Antialias": 1},
 			map[string]string{xSettingRGBA: "none"}))
 		c.Equal("none", rgba)
 
-		_, _, rgba = parseXSettings(xSettingsBlob(order, map[string]uint32{"Xft/Antialias": 0},
+		_, _, rgba, _ = parseXSettings(xSettingsBlob(order, map[string]uint32{"Xft/Antialias": 0},
 			map[string]string{xSettingRGBA: "rgb"}))
 		c.Equal("none", rgba)
 
 		// A layout is reported even when nothing about the theme is.
-		dark, ok, rgba = parseXSettings(xSettingsBlob(order, nil, map[string]string{xSettingRGBA: "vrgb"}))
+		dark, ok, rgba, _ = parseXSettings(xSettingsBlob(order, nil, map[string]string{xSettingRGBA: "vrgb"}))
 		c.False(ok)
 		c.False(dark)
 		c.Equal("vrgb", rgba)
 
-		dark, ok, rgba = parseXSettings(xSettingsBlob(order, nil, map[string]string{"Net/ThemeName": "Adwaita"}))
+		dark, ok, rgba, _ = parseXSettings(xSettingsBlob(order, nil, map[string]string{"Net/ThemeName": "Adwaita"}))
 		c.True(ok)
 		c.False(dark)
 		c.Equal("", rgba)
 	}
-	_, ok, rgba := parseXSettings(nil)
+	_, ok, rgba, _ := parseXSettings(nil)
 	c.False(ok)
 	c.Equal("", rgba)
 }
@@ -115,4 +115,34 @@ func TestParseXResourceRGBA(t *testing.T) {
 	}
 	c.Equal("none", parseXResourceRGBA("Xft*antialias:\toff\nXft.rgba:\trgb\n"))
 	c.Equal("rgb", parseXResourceRGBA("*antialias:\tfalse\nXft.antialias:\ttrue\nXft.rgba:\trgb\n"))
+}
+
+// TestParseXSettingsHintStyle verifies that the hint style a desktop publishes is read, and that turning hinting off
+// overrides it.
+func TestParseXSettingsHintStyle(t *testing.T) {
+	c := check.New(t)
+	for _, one := range []struct {
+		ints map[string]uint32
+		strs map[string]string
+		want string
+	}{
+		{},
+		{strs: map[string]string{xSettingHintStyle: "hintslight"}, want: "hintslight"},
+		{ints: map[string]uint32{"Xft/Hinting": 1}, strs: map[string]string{xSettingHintStyle: "hintfull"}, want: "hintfull"},
+		{ints: map[string]uint32{"Xft/Hinting": 0}, strs: map[string]string{xSettingHintStyle: "hintfull"}, want: xftHintNone},
+		{ints: map[string]uint32{"Xft/Hinting": 0}, want: xftHintNone},
+	} {
+		_, _, _, got := parseXSettings(xSettingsBlob(binary.LittleEndian, one.ints, one.strs))
+		c.Equal(one.want, got, "%v %v", one.ints, one.strs)
+	}
+}
+
+// TestParseXResourceHintStyle verifies that the hint style is picked out of an X resource database.
+func TestParseXResourceHintStyle(t *testing.T) {
+	c := check.New(t)
+	c.Equal("", parseXResourceHintStyle("Xft.dpi:\t96\nXft.hinting:\t1\n"))
+	c.Equal("hintslight", parseXResourceHintStyle("Xft.hinting:\ttrue\nXft.hintstyle:\thintslight\nXft.rgba:\trgb\n"))
+	c.Equal("hintfull", parseXResourceHintStyle("Xft*hintstyle: HintFull"))
+	c.Equal("2", parseXResourceHintStyle("Xft.hintstyle:\t2\n"))
+	c.Equal(xftHintNone, parseXResourceHintStyle("Xft.hinting:\t0\nXft.hintstyle:\thintfull\n"))
 }

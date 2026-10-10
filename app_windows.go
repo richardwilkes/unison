@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/richardwilkes/canvas/font"
 	"github.com/richardwilkes/toolbox/v3/errs"
 	"github.com/richardwilkes/toolbox/v3/xio"
 	"github.com/richardwilkes/unison/enums/thememode"
@@ -147,6 +148,13 @@ func w32TextPixelGeometry(smoothing bool, smoothingType, orientation, rotation u
 		return PixelGeometryBGRH
 	}
 	return PixelGeometryRGBH
+}
+
+// nativeTextFitting is how DirectWrite fits ClearType text: it runs the font's TrueType instructions as its ClearType
+// interpreter does, following the font's gasp table and leaving the horizontal moves of fonts written for ClearType
+// unrounded, and its text layouts space the glyphs as designed.
+func nativeTextFitting() *textFitting {
+	return &textFitting{hinting: font.HintingFull, style: font.HintingStyleClearType}
 }
 
 func nativeDoubleClickInterval() time.Duration {

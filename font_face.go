@@ -199,9 +199,6 @@ func (f *FontFace) createFontWithSize(size float32) *fontImpl {
 	// leaving the surface to decide: the system fonts are created while the package initializes, before an
 	// application can call SetTextPixelGeometry, and must follow it all the same.
 	fi.font.SetEdging(font.EdgingSubpixelAntiAlias)
-	// Using hinting on some platforms (Linux, for example) was resulting in bad placement of the text. Carefully test
-	// any changes away from no font hinting on all supported platforms.
-	fi.font.SetHinting(font.HintingNone)
 	fi.font.Metrics(&fi.metrics)
 	return fi
 }

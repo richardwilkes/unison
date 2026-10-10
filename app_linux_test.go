@@ -13,6 +13,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/richardwilkes/canvas/font"
 	"github.com/richardwilkes/unison/internal/x11"
 )
 
@@ -76,6 +77,43 @@ func TestLinuxPixelGeometryFromRGBA(t *testing.T) {
 	} {
 		if got := linuxPixelGeometryFromRGBA(one.xsettings, one.xresource); got != one.expected {
 			t.Errorf("xsettings %q, xresource %q: expected %v, got %v", one.xsettings, one.xresource, one.expected, got)
+		}
+	}
+}
+
+// TestLinuxTextFitting verifies the mapping of the desktop's hint style settings: XSETTINGS wins over the X resource,
+// slight hinting is the default, and only medium and full hinting on an unscaled display space glyphs by whole pixels.
+func TestLinuxTextFitting(t *testing.T) {
+	const full = "hintfull"
+	none := textFitting{hinting: font.HintingNone}
+	designed := textFitting{hinting: font.HintingFull, style: font.HintingStyleClassic}
+	whole := textFitting{hinting: font.HintingFull, style: font.HintingStyleClassic, wholePixels: true}
+	for _, one := range []struct {
+		xsettings string
+		xresource string
+		scale     float32
+		expected  textFitting
+	}{
+		{"", "", 1, designed},
+		{"hintnone", "", 1, none},
+		{"hintslight", "", 1, designed},
+		{"hintmedium", "", 1, whole},
+		{full, "", 1, whole},
+		{full, "", 1.25, designed},
+		{full, "", 2, designed},
+		{"hintnone", "", 2, none},
+		{"", full, 1, whole},
+		{"", "0", 1, none},
+		{"", "1", 1, designed},
+		{"", "2", 1, whole},
+		{"", "3", 1, whole},
+		{"hintslight", full, 1, designed},
+		{"hintbogus", "hintnone", 1, none},
+		{"hintbogus", "hintbogus", 1, designed},
+	} {
+		if got := *linuxTextFitting(one.xsettings, one.xresource, one.scale); got != one.expected {
+			t.Errorf("xsettings %q, xresource %q, scale %v: expected %+v, got %+v", one.xsettings, one.xresource,
+				one.scale, one.expected, got)
 		}
 	}
 }

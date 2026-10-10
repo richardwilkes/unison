@@ -152,6 +152,11 @@ func nativeTextPixelGeometry() (geometry PixelGeometry, final bool) {
 	return PixelGeometryUnknown, true
 }
 
+// nativeTextFitting is none, as Core Text does no hinting and spaces glyphs as designed.
+func nativeTextFitting() *textFitting {
+	return unhintedText()
+}
+
 func nativeDoubleClickInterval() time.Duration {
 	return cocoa.DoubleClickInterval()
 }

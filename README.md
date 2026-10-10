@@ -119,7 +119,8 @@ A session behaves the same way on every host. Where the platforms differ in conv
 everything other than macOS: the menu command key is `Control`, so `mod.OSMenuCommand()` returns it and the standard
 actions and menu items bind to it, and `Modifiers.String()` spells modifiers out as `Ctrl+Shift+` rather than drawing
 the macOS glyphs. `mod.SetPlatformNeutral()` is the switch the session turns on to get that, and it is put back when
-the session ends. A wheel event scrolls by the amount it does on Windows and Linux, `MouseWheelMultiplier` being set to
+the session ends. Text is not hinted, so it measures the same everywhere. A wheel event scrolls by the amount it does
+on Windows and Linux, `MouseWheelMultiplier` being set to
 that value for the session, the quit menu item is titled `Exit`, and the application menu gets none of the entries
 macOS adds to its own. Where the platforms' screen readers differ, what an assistive technology is handed follows
 Linux: a heading takes the focus while one is being served, a flat table is described as a table, and the block holding

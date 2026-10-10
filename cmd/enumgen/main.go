@@ -202,6 +202,21 @@ func main() {
 		},
 	})
 	processSourceTemplate(root, &enumInfo{
+		Pkg:  "enums/hinting",
+		Name: "hinting",
+		Desc: "holds the way glyphs are fitted to the pixel grid",
+		Values: []enumValue{
+			{Key: "none", Comment: "Not at all, as on macOS"}, //nolint:goconst // Each enum has its own keys
+			{Key: "classic", Comment: "With the font's instructions, as FreeType runs them on Linux"},
+			{
+				Name:    "ClearType",
+				Key:     "cleartype",
+				String:  "ClearType",
+				Comment: "With the font's instructions, as DirectWrite runs them for ClearType",
+			},
+		},
+	})
+	processSourceTemplate(root, &enumInfo{
 		Pkg:  "enums/imgfmt",
 		Name: "imgfmt",
 		Desc: "holds the type of encoding an image was stored with",
