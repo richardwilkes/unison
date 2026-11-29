@@ -110,7 +110,7 @@ func (h *DefaultTableColumnHeader[T]) DefaultDraw(canvas *Canvas, _ geom.Rect) {
 		r.Size = size
 		paint := h.OnBackgroundInk.Paint(canvas, r, paintstyle.Fill)
 		if !h.Enabled() {
-			paint.SetColorFilter(Grayscale30Filter())
+			paint.addColorFilter(Grayscale30Filter())
 		}
 		h.sortIndicator.DrawInRect(canvas, r, nil, paint)
 	}

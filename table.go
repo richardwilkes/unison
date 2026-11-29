@@ -814,7 +814,7 @@ func (t *Table[T]) DefaultDraw(canvas *Canvas, dirty geom.Rect) {
 							// The row is only there to show where the rows that passed the filter sit, so its
 							// disclosure triangle is dimmed the way a disabled control is, for the row's cells to
 							// match if they choose to.
-							chevronPaint.SetColorFilter(Grayscale30Filter())
+							chevronPaint.addColorFilter(Grayscale30Filter())
 						}
 						CircledChevronRightSVG.DrawInRectPreservingAspectRatio(canvas,
 							geom.NewRect(0, 0, disclosureSize, disclosureSize), nil, chevronPaint)

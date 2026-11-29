@@ -285,23 +285,48 @@ func (s *ScrollPanel) scrollViewByPage(direction float32, horizontal bool) {
 	bar.SetRange(bar.Value()+(direction*max(extent-SystemFont.LineHeight()*2, 0)), extent, bar.Max())
 }
 
-// DefaultMouseWheel provides the default mouse wheel handling.
-func (s *ScrollPanel) DefaultMouseWheel(_, delta geom.Point, _ mod.Modifiers) bool {
+// DefaultMouseWheel provides the default mouse wheel handling. Each axis of the delta scrolls this panel only when it
+// has room to scroll along that axis, and is otherwise left to the panels enclosing it. Reaching the end of that room
+// passes nothing on.
+func (s *ScrollPanel) DefaultMouseWheel(where, delta geom.Point, mods mod.Modifiers) bool {
 	multiplier := s.MouseWheelMultiplier()
-	if delta.Y != 0 {
-		dy := delta.Y
-		if multiplier > 0 {
-			dy *= multiplier
-		}
-		s.verticalBar.SetRange(s.verticalBar.Value()-dy, s.verticalBar.Extent(), s.verticalBar.Max())
+	rest := delta
+	if wheelScroll(s.verticalBar, delta.Y, multiplier) {
+		rest.Y = 0
 	}
-	if delta.X != 0 {
-		dx := delta.X
-		if multiplier > 0 {
-			dx *= multiplier
-		}
-		s.horizontalBar.SetRange(s.horizontalBar.Value()-dx, s.horizontalBar.Extent(), s.horizontalBar.Max())
+	if wheelScroll(s.horizontalBar, delta.X, multiplier) {
+		rest.X = 0
 	}
+	switch rest {
+	case geom.Point{}:
+		return true
+	case delta:
+		return false
+	}
+	// Only one axis was used, so offer the other to the enclosing panels, as the window does with an unhandled event.
+	inRoot := s.PointToRoot(where)
+	for p := s.Parent(); p != nil; p = p.Parent() {
+		if p.Enabled() && p.MouseWheelCallback != nil {
+			stop := false
+			SafeCall(func() { stop = p.MouseWheelCallback(p.PointFromRoot(inRoot), rest, mods) })
+			if stop {
+				break
+			}
+		}
+	}
+	return true
+}
+
+// wheelScroll applies a wheel delta to bar, reporting false without doing so when the delta is zero or bar has no room
+// to scroll.
+func wheelScroll(bar *ScrollBar, delta, multiplier float32) bool {
+	if delta == 0 || bar.MaxValue() <= 0 {
+		return false
+	}
+	if multiplier > 0 {
+		delta *= multiplier
+	}
+	bar.SetRange(bar.Value()-delta, bar.Extent(), bar.Max())
 	return true
 }
 

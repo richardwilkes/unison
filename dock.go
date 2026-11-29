@@ -253,7 +253,7 @@ func (d *Dock) DefaultDrawOver(gc *Canvas, dirty geom.Rect) {
 			r.Width = half
 		}
 		paint := d.DropAreaInk.Paint(gc, r, paintstyle.Fill)
-		paint.SetColorFilter(Alpha30Filter())
+		paint.addColorFilter(Alpha30Filter())
 		gc.DrawRect(r, paint)
 		r = r.Inset(geom.NewUniformInsets(1))
 		p := d.DropAreaInk.Paint(gc, r, paintstyle.Stroke)

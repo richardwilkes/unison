@@ -34,7 +34,8 @@ func (i *IndirectInk) Paint(canvas *Canvas, rect geom.Rect, style paintstyle.Enu
 	return i.Target.Paint(canvas, rect, style)
 }
 
-// ColorFilteredInk holds an ink and a color filter to apply to the ink.
+// ColorFilteredInk holds an ink and a color filter to apply to the ink, on top of any color filter the ink already
+// applies.
 type ColorFilteredInk struct {
 	OriginalInk Ink
 	ColorFilter *ColorFilter
@@ -43,8 +44,6 @@ type ColorFilteredInk struct {
 // Paint implements Ink.
 func (c *ColorFilteredInk) Paint(canvas *Canvas, rect geom.Rect, style paintstyle.Enum) *Paint {
 	paint := c.OriginalInk.Paint(canvas, rect, style)
-	if c.ColorFilter != nil {
-		paint.SetColorFilter(c.ColorFilter)
-	}
+	paint.addColorFilter(c.ColorFilter)
 	return paint
 }

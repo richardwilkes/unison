@@ -14,6 +14,7 @@ import (
 
 	"github.com/richardwilkes/canvas/canvas"
 	"github.com/richardwilkes/canvas/colorcore"
+	"github.com/richardwilkes/canvas/colorfilter"
 	"github.com/richardwilkes/canvas/raster"
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison/enums/blendmode"
@@ -214,6 +215,13 @@ func (p *Paint) ColorFilter() *ColorFilter {
 // SetColorFilter sets the ColorFilter.
 func (p *Paint) SetColorFilter(filter *ColorFilter) {
 	p.paint.ColorFilter = filter.filterOrNil()
+}
+
+// addColorFilter applies filter, if not nil, on top of any color filter the paint already has, such as one from a
+// ColorFilteredInk. It works on the underlying filters, skipping the *ColorFilter wrappers that ColorFilter and
+// NewComposeColorFilter make, so it allocates nothing when the paint has no filter yet.
+func (p *Paint) addColorFilter(filter *ColorFilter) {
+	p.paint.ColorFilter = colorfilter.NewCompose(filter.filterOrNil(), p.paint.ColorFilter)
 }
 
 // MaskFilter returns the current MaskFilter.

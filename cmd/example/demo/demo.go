@@ -39,8 +39,8 @@ func NewDemoWindow() (*unison.Window, error) {
 	// Install our menus
 	installDefaultMenus(wnd)
 
-	// Put some empty space around the edges of our window and apply a single column layout.
-	content := wnd.Content()
+	// Create the panel that holds everything, with some empty space around its edges and a single column layout.
+	content := unison.NewPanel()
 	content.SetBorder(unison.NewEmptyBorder(geom.NewUniformInsets(10)))
 	content.SetLayout(&unison.FlexLayout{
 		Columns:  1,
@@ -122,16 +122,19 @@ func NewDemoWindow() (*unison.Window, error) {
 	})
 	content.AddChild(panel)
 
-	// Create a scroll panel and place the image panel inside it
+	// Now add the image panel, below the wells
+	content.AddChild(imgPanel)
+
+	// Place everything inside a scroll panel, so that the window can be made smaller than its content. The content
+	// follows the width of the window, which lets the wrappable panels wrap, until it can get no narrower.
 	scrollArea := unison.NewScrollPanel()
-	scrollArea.SetContent(imgPanel, behavior.Unmodified, behavior.Unmodified)
-	scrollArea.SetLayoutData(&unison.FlexLayoutData{
-		HAlign: align.Fill,
-		VAlign: align.Fill,
-		HGrab:  true,
-		VGrab:  true,
-	})
-	content.AddChild(scrollArea)
+	scrollArea.SetContent(content, behavior.HintedFill, behavior.Fill)
+	wnd.SetContent(scrollArea)
+
+	// A scroll panel can shrink to almost nothing, so impose a more reasonable minimum size.
+	wnd.MinMaxContentSizeCallback = func() (minimum, maximum geom.Size) {
+		return geom.NewSize(400, 300), geom.NewSize(unison.DefaultMaxSize, unison.DefaultMaxSize)
+	}
 
 	// Register for the drag types we want to enable
 	wnd.RegisterForDragTypes(unison.WellDragTypes()...)
@@ -520,6 +523,19 @@ func createTextFieldsPanel() *unison.Panel {
 		suggestions.SetRows(matchingColorNames(after.Text))
 	}
 	createMultiLineTextField("Field 6", "One\nTwo\nThree", panel)
+	numberedField := createMultiLineTextField("Field 7", "func greet(name string) {\n"+
+		"    message := \"Hello, \" + name + \"! This line is long enough to wrap onto more than one row.\"\n"+
+		"    fmt.Println(message)\n"+
+		"}", panel)
+	numberedField.SetShowLineNumbers(true)
+	// A field asks to be as wide as its longest line, so a small size hint leaves the width to the other fields and
+	// lets the long line wrap rather than widen the window.
+	numberedField.SetLayoutData(&unison.FlexLayoutData{
+		SizeHint: geom.NewSize(100, 0),
+		HAlign:   align.Fill,
+		VAlign:   align.Middle,
+		HGrab:    true,
+	})
 	return panel
 }
 
@@ -666,10 +682,6 @@ func createImagePanel() *unison.Label {
 		imgPanel.Drawable = img
 	}
 
-	// Set the set of the widget to match its preferred size
-	_, prefSize, _ := imgPanel.Sizes(geom.Size{})
-	imgPanel.SetFrameRect(geom.Rect{Size: prefSize})
-
 	return imgPanel
 }
 
@@ -691,8 +703,7 @@ func createWellsPanel(imgPanel *unison.Label) *unison.Panel {
 		ink := well1.Ink()
 		if pattern, ok := ink.(*unison.Pattern); ok {
 			imgPanel.Drawable = pattern.Image
-			_, pSize, _ := imgPanel.Sizes(geom.Size{})
-			imgPanel.SetFrameRect(geom.Rect{Size: pSize})
+			imgPanel.MarkForLayoutRecursivelyUpward()
 			imgPanel.MarkForRedraw()
 		}
 	}

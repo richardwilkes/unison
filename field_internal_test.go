@@ -10,11 +10,15 @@
 package unison
 
 import (
+	"math"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/richardwilkes/toolbox/v2/check"
 	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v2/xmath"
+	"github.com/richardwilkes/unison/enums/align"
 	"github.com/richardwilkes/unison/enums/mod"
 )
 
@@ -53,6 +57,281 @@ func TestFieldAutoScrollBottomOverflowTracksSelectionStart(t *testing.T) {
 	c.True(bottomGap < 1, "the start of the selection should be bottom-aligned, but is off by %v", bottomGap)
 	c.True(f.FromSelectionIndex(f.selectionEnd).Y > rect.Bottom(),
 		"the end of the selection should remain below the visible area")
+}
+
+// TestFieldAutoScrollLeavesCaretRoomAtEitherEnd verifies that scrolling the caret to either end of a line wider than
+// the room the field has for it leaves the caret 1 px inside the text rect, whatever the alignment and however little
+// the line overflows, so text scrolled back to the side it is aligned to is not scrolled at all, and that bringing
+// either end into view for an assistive technology leaves the same room and never scrolls past the text.
+func TestFieldAutoScrollLeavesCaretRoomAtEitherEnd(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		overflow float32
+		hAlign   align.Enum
+	}{
+		{name: "start", overflow: 100, hAlign: align.Start},
+		{name: "middle", overflow: 100, hAlign: align.Middle},
+		{name: "end", overflow: 100, hAlign: align.End},
+		{name: "start, overflowing by half a pixel", overflow: 0.5, hAlign: align.Start},
+		{name: "end, overflowing by half a pixel", overflow: 0.5, hAlign: align.End},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := check.New(t)
+			f := NewField()
+			f.HAlign = tc.hAlign
+			text := strings.Repeat("a", 50)
+			// The text rect is 2 px wider than the text when it fits, leaving 1 px for the caret on each side.
+			width := NewText(text, &TextDecoration{Font: f.Font}).Width() + 2 - tc.overflow
+			f.SetFrameRect(geom.NewRect(0, 0, width+f.Border().Insets().Width(), 30))
+			f.SetText(text)
+			rect := f.textRect()
+			nearlyEqual(c, rect.Right()-1, f.FromSelectionIndex(len(f.runes)).X)
+			f.SetSelectionToStart()
+			nearlyEqual(c, rect.X+1, f.FromSelectionIndex(0).X)
+			if tc.hAlign == align.Start {
+				c.Equal(float32(0), f.ScrollOffset().X, "the start of the line should not be scrolled")
+			}
+			f.SetSelectionToEnd()
+			nearlyEqual(c, rect.Right()-1, f.FromSelectionIndex(len(f.runes)).X)
+			if tc.hAlign == align.End {
+				c.Equal(float32(0), f.ScrollOffset().X, "the end of the line should not be scrolled")
+			}
+			reveal := func(index int) {
+				from, to := f.FromSelectionIndex(index), f.FromSelectionIndex(index+1)
+				f.axScrollRectIntoView(geom.NewRect(from.X, from.Y, to.X-from.X, f.Font.LineHeight()))
+			}
+			reveal(0)
+			nearlyEqual(c, rect.X+1, f.FromSelectionIndex(0).X)
+			reveal(len(f.runes) - 1)
+			nearlyEqual(c, rect.Right()-1, f.FromSelectionIndex(len(f.runes)).X)
+			// The caret's own rect reaches 1 px past the end of the text, which must not scroll the text past its end.
+			end := f.FromSelectionIndex(len(f.runes))
+			caret := f.axScrollRectIntoView(geom.NewRect(end.X, end.Y, 1, f.Font.LineHeight()))
+			nearlyEqual(c, rect.Right()-1, caret.X)
+		})
+	}
+}
+
+// TestFieldAutoScrollStaysWithinTheText verifies that autoScroll keeps the caret in view without leaving blank space
+// past an end of the text while text is hidden past the other end, and leaves text that fits unscrolled, as edits
+// shrink or grow the text and the caret moves between lines of different widths.
+func TestFieldAutoScrollStaysWithinTheText(t *testing.T) {
+	long := strings.Repeat("a", 50)
+	backspace := func(f *Field) { f.Delete() }
+	draw := func(f *Field) {
+		frame := f.FrameRect()
+		cnv, _ := newPixmapCanvas(int32(frame.Width)+1, int32(frame.Height)+1)
+		f.DefaultDraw(cnv, f.ContentRect(true))
+	}
+	// resize gives the field room for the given number of the runes in long and of lines, then draws it.
+	resize := func(runes, lines float32) func(f *Field) {
+		return func(f *Field) {
+			insets := f.Border().Insets()
+			width := runes*NewText("a", &TextDecoration{Font: f.Font}).Width() + 2.5
+			f.SetFrameRect(geom.NewRect(0, 0, width+insets.Width(), lines*f.Font.LineHeight()+insets.Height()))
+			draw(f)
+		}
+	}
+	for _, tc := range []struct {
+		prepare   func(f *Field)
+		check     func(c check.Checker, f *Field, leftEdge float32)
+		name      string
+		text      string
+		steps     []func(f *Field)
+		hAlign    align.Enum
+		multiLine bool
+	}{
+		{
+			name:  "backspacing at the end of start-aligned text",
+			text:  long,
+			steps: slices.Repeat([]func(f *Field){backspace}, 45),
+		},
+		{
+			name:   "backspacing at the end of middle-aligned text",
+			text:   long,
+			hAlign: align.Middle,
+			steps:  slices.Repeat([]func(f *Field){backspace}, 45),
+		},
+		{
+			name:    "deleting from the start of end-aligned text",
+			text:    long,
+			hAlign:  align.End,
+			prepare: func(f *Field) { f.SetSelectionToStart() },
+			steps: slices.Repeat([]func(f *Field){func(f *Field) {
+				f.SetSelection(0, 1)
+				f.Delete()
+			}}, 45),
+		},
+		{
+			name:  "typing spaces at the end of start-aligned text",
+			text:  long,
+			steps: slices.Repeat([]func(f *Field){func(f *Field) { f.DefaultRuneTyped(' ') }}, 5),
+		},
+		{
+			name:    "forward-deleting near the end of start-aligned text",
+			text:    long,
+			prepare: func(f *Field) { f.SetSelectionTo(len(long) - 10) },
+			steps:   slices.Repeat([]func(f *Field){func(f *Field) { f.DefaultKeyDown(KeyDelete, 0, false) }}, 10),
+		},
+		{
+			// The caret stays at the end, since the new text has as many runes.
+			name:  "setting narrower text at the end of start-aligned text",
+			text:  strings.Repeat("m", len(long)),
+			steps: []func(f *Field){func(f *Field) { f.SetText(long) }},
+		},
+		{
+			// As undo does, with a state whose selection is the one the field already has.
+			name: "applying a state with narrower text at the end of start-aligned text",
+			text: strings.Repeat("m", len(long)),
+			steps: []func(f *Field){func(f *Field) {
+				end := len(long)
+				f.ApplyFieldState(&FieldState{Text: long, SelectionStart: end, SelectionEnd: end, SelectionAnchor: end})
+			}},
+		},
+		{
+			// The replacement has as many runes, so the caret stays at the end.
+			name:  "replacing with narrower text at the end of start-aligned text",
+			text:  strings.Repeat("m", len(long)),
+			steps: []func(f *Field){func(f *Field) { f.replaceRunes(0, len(f.runes), long) }},
+		},
+		{
+			name:      "moving between lines narrower than the widest",
+			text:      "ab\n" + long + "\nab",
+			multiLine: true,
+			steps: []func(f *Field){
+				func(f *Field) { f.SetSelectionTo(3 + len(long)) },
+				func(f *Field) { f.SetSelectionToEnd() },
+			},
+			// The caret came from the end of the widest line, so it is revealed at the left edge, not at offset 0.
+			check: func(c check.Checker, f *Field, leftEdge float32) {
+				nearlyEqual(c, leftEdge, f.FromSelectionIndex(len(f.runes)).X)
+			},
+		},
+		{
+			name:  "widening start-aligned text until it fits",
+			text:  long,
+			steps: []func(f *Field){resize(35, 4), resize(60, 4)},
+		},
+		{
+			name:      "heightening lines until they fit",
+			text:      strings.Repeat("line\n", 7) + "line",
+			multiLine: true,
+			steps:     []func(f *Field){resize(20, 6), resize(20, 10)},
+		},
+		{
+			name:      "typing in a line taller than the text rect",
+			text:      "ab",
+			multiLine: true,
+			prepare:   func(f *Field) { resize(20, 1-5/f.Font.LineHeight())(f) },
+			steps:     slices.Repeat([]func(f *Field){func(f *Field) { f.DefaultRuneTyped('a') }}, 2),
+		},
+		{
+			name:      "extending a selection back in a line taller than the text rect",
+			text:      "abcd",
+			multiLine: true,
+			prepare:   func(f *Field) { resize(20, 1-5/f.Font.LineHeight())(f) },
+			steps:     slices.Repeat([]func(f *Field){func(f *Field) { f.handleArrowLeft(true, false) }}, 2),
+		},
+		{
+			name: "shrinking the font of start-aligned text",
+			text: long,
+			steps: []func(f *Field){func(f *Field) {
+				f.Font = f.Font.Face().Font(f.Font.Size() / 2)
+				draw(f)
+			}},
+		},
+		{
+			name: "obscuring start-aligned text with a narrower rune",
+			text: strings.Repeat("W", 50),
+			steps: []func(f *Field){func(f *Field) {
+				f.ObscurementRune = '.'
+				draw(f)
+			}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := check.New(t)
+			var f *Field
+			if tc.multiLine {
+				f = NewMultiLineField()
+				f.SetWrap(false)
+			} else {
+				f = NewField()
+			}
+			f.HAlign = tc.hAlign
+			insets := f.Border().Insets()
+			// Room for 20 of the runes and the caret, with half a pixel to spare.
+			width := 20*NewText("a", &TextDecoration{Font: f.Font}).Width() + 2.5
+			f.SetFrameRect(geom.NewRect(0, 0, width+insets.Width(), 4*f.Font.LineHeight()+insets.Height()))
+			f.SetText(tc.text)
+			if tc.prepare != nil {
+				tc.prepare(f)
+			}
+			for i := -1; i < len(tc.steps); i++ {
+				if i >= 0 {
+					tc.steps[i](f)
+				}
+				rect := f.textRect()
+				leftEdge, rightEdge := rect.X+1, rect.Right()-1
+				caret := f.FromSelectionIndex(f.selectionEnd)
+				inView := caret.X >= leftEdge-0.001 && caret.X <= rightEdge+0.001
+				c.True(inView, "after step %d, the caret at %v should be in view", i, caret.X)
+				minX := float32(math.MaxFloat32)
+				maxX := -minX
+				start := 0
+				for line := range strings.SplitSeq(f.Text(), "\n") {
+					n := len([]rune(line))
+					minX = min(minX, f.FromSelectionIndex(start).X)
+					maxX = max(maxX, f.FromSelectionIndex(start+n).X)
+					start += n + 1
+				}
+				var fitted bool
+				if maxX-minX > rightEdge-leftEdge {
+					fitted = minX <= leftEdge+0.001 && maxX >= rightEdge-0.001
+					c.True(fitted, "after step %d, the text from %v to %v should reach both edges", i, minX, maxX)
+				} else {
+					fitted = f.ScrollOffset().X == 0
+					c.True(fitted, "after step %d, text that fits should not be scrolled by %v", i, f.ScrollOffset().X)
+				}
+				if tc.multiLine {
+					// Every line is as tall as its font's line height, and one taller than the rect shows its top.
+					lineHeight := f.Font.LineHeight()
+					inView = inView && caret.Y >= rect.Y-0.001 && caret.Y+min(lineHeight, rect.Height) <= rect.Bottom()+0.001
+					c.True(inView, "after step %d, the caret's line at %v should be in view", i, caret.Y)
+					top := f.FromSelectionIndex(0).Y
+					bottom := f.FromSelectionIndex(len(f.runes)).Y + lineHeight
+					if bottom-top > rect.Height {
+						fitted = fitted && top <= rect.Y+0.001 && bottom >= rect.Bottom()-0.001
+						c.True(fitted, "after step %d, the lines from %v to %v should reach the top and bottom", i, top,
+							bottom)
+					} else {
+						fitted = fitted && f.ScrollOffset().Y == 0
+						c.True(fitted, "after step %d, lines that fit should not be scrolled by %v", i, f.ScrollOffset().Y)
+					}
+				}
+				if !inView || !fitted {
+					break
+				}
+			}
+			if tc.check != nil {
+				tc.check(c, f, f.textRect().X+1)
+			}
+		})
+	}
+}
+
+// TestFieldDrawDoesNotRevealTheCaret verifies that drawing leaves a scroll offset that is in range where it is, even
+// with the caret out of view: only moving the selection or changing the text scrolls to the caret.
+func TestFieldDrawDoesNotRevealTheCaret(t *testing.T) {
+	c := check.New(t)
+	f := NewField()
+	f.SetFrameRect(geom.NewRect(0, 0, 100, 30))
+	f.SetText(strings.Repeat("a", 50))
+	f.SetScrollOffset(geom.Point{})
+	c.True(f.FromSelectionIndex(len(f.runes)).X > f.textRect().Right(), "the caret at the end should be out of view")
+	cnv, _ := newPixmapCanvas(101, 31)
+	f.DefaultDraw(cnv, f.ContentRect(true))
+	c.Equal(geom.Point{}, f.ScrollOffset(), "drawing should not have scrolled to the caret")
 }
 
 // wrapTestField returns a single-line field with wrap enabled whose text soft-wraps into exactly two lines, plus the
@@ -437,6 +716,33 @@ func TestFieldDefaultDrawWashesInvalidFieldWithErrorInk(t *testing.T) {
 	c.Equal(uint32(0xFFFFFFFF), centerPixel(), "a valid field should show its plain background")
 }
 
+// TestFieldDrawsDisabledWatermarkGrayAt30Percent verifies that a disabled field grays its watermark, as it does its
+// text, and draws it at the 30% opacity an enabled field draws it at.
+func TestFieldDrawsDisabledWatermarkGrayAt30Percent(t *testing.T) {
+	c := check.New(t)
+	f := NewField()
+	f.Watermark = "Watermark"
+	f.SetEnabled(false)
+	f.BackgroundInk = Transparent
+	f.OnBackgroundInk = Red
+	f.SetFrameRect(geom.NewRect(0, 0, 200, 30))
+	cnv, pix := newPixmapCanvas(201, 31)
+	f.DefaultDraw(cnv, f.ContentRect(true))
+	var strongest, spread, worst uint32
+	for _, px := range pix.Pix {
+		strongest = max(strongest, px>>24)
+		if px>>24 != 0 {
+			r, g, b := px&0xFF, (px>>8)&0xFF, (px>>16)&0xFF
+			if s := max(r, g, b) - min(r, g, b); s > spread {
+				spread, worst = s, px
+			}
+		}
+	}
+	c.True(strongest >= 74 && strongest <= 80,
+		"the watermark should be drawn at 30%% opacity, but its strongest pixel has an alpha of %d", strongest)
+	c.True(spread <= 2, "the watermark should be gray, but has the pixel 0x%08X", worst)
+}
+
 // TestInstallAccessoryPanelBorderIsErrorAware verifies that the borders InstallAccessoryPanel installs draw their line
 // with an ink that follows the field's validity, in both focus states.
 func TestInstallAccessoryPanelBorderIsErrorAware(t *testing.T) {
@@ -478,4 +784,333 @@ func TestFieldKeyDownSkipsHiddenSuggestions(t *testing.T) {
 	c.Equal([]KeyCode{KeyEnd}, host.keys)
 	start, _ = f.Selection()
 	c.Equal(0, start, "the suggestions consumed it")
+}
+
+// lineNumberTestField returns a field in the monospaced font that numbers its lines and holds text, with a content
+// area as wide as width and as tall as the given number of rows.
+func lineNumberTestField(text string, wrap bool, width float32, rows int) *Field {
+	f := NewMultiLineField()
+	f.Font = MonospacedFont
+	f.SetWrap(wrap)
+	f.SetText(text)
+	f.SetShowLineNumbers(true)
+	var insets geom.Insets
+	if b := f.Border(); b != nil {
+		insets = b.Insets()
+	}
+	f.SetFrameRect(geom.NewRect(0, 0, width+insets.Width(), float32(rows)*f.Font.LineHeight()+insets.Height()))
+	return f
+}
+
+// TestFieldTextAreaExcludesLineNumberGutter verifies that the text of a field that numbers its lines is laid out, hit,
+// scrolled and described to the right of the gutter, and that the gutter's width is part of the field's size.
+func TestFieldTextAreaExcludesLineNumberGutter(t *testing.T) {
+	longLine := strings.Repeat("a", 100)
+	words := strings.Repeat("ab ", 55) + "ab"
+	for _, tc := range []struct {
+		check func(c check.Checker, f *Field, content geom.Rect, gutter float32)
+		name  string
+		text  string
+		wrap  bool
+	}{
+		{
+			name: "wrapping width",
+			text: words,
+			wrap: true,
+			check: func(c check.Checker, f *Field, content geom.Rect, gutter float32) {
+				f.prepareLinesForCurrentWidth()
+				c.Equal(content.Width-gutter-2, f.linesBuiltFor, "the lines should be laid out at the text's width")
+				frame := f.FrameRect()
+				cnv, _ := newPixmapCanvas(int32(frame.Width)+1, int32(frame.Height)+1)
+				f.DefaultDraw(cnv, f.ContentRect(true))
+				c.Equal(content.Width-gutter-2, f.linesBuiltFor, "the lines should be drawn at the text's width")
+			},
+		},
+		{
+			name: "minimum width",
+			text: "abc",
+			wrap: true,
+			check: func(c check.Checker, f *Field, _ geom.Rect, gutter float32) {
+				minSize, _, _ := f.DefaultSizes(geom.Size{})
+				c.Equal(f.MinimumTextWidth+2+gutter+f.Border().Insets().Width(), minSize.Width)
+			},
+		},
+		{
+			name: "preferred width",
+			text: "abc\nabcdefgh",
+			wrap: true,
+			check: func(c check.Checker, f *Field, _ geom.Rect, gutter float32) {
+				_, prefSize, _ := f.DefaultSizes(geom.Size{})
+				longest := NewText("abcdefgh", &TextDecoration{Font: f.Font}).Width()
+				c.Equal(xmath.Ceil(max(longest, f.MinimumTextWidth)+2+gutter+f.Border().Insets().Width()),
+					prefSize.Width)
+			},
+		},
+		{
+			name: "wrap width for a width hint",
+			text: words,
+			wrap: true,
+			check: func(c check.Checker, f *Field, content geom.Rect, gutter float32) {
+				text := NewText(words, &TextDecoration{Font: f.Font})
+				c.NotEqual(len(text.BreakToWidth(content.Width-2)), len(text.BreakToWidth(content.Width-gutter-2)),
+					"the gutter must change how the text wraps for this case to mean anything")
+				f.prepareLinesForCurrentWidth()
+				_, prefSize, _ := f.DefaultSizes(geom.NewSize(f.FrameRect().Width, 0))
+				var height float32
+				for _, line := range f.lines {
+					height += line.Extents().Height
+				}
+				c.Equal(xmath.Ceil(height+f.Border().Insets().Height()), prefSize.Height,
+					"the preferred height should be that of the rows the field draws at that width")
+			},
+		},
+		{
+			name: "caret position",
+			text: "abc",
+			wrap: true,
+			check: func(c check.Checker, f *Field, content geom.Rect, gutter float32) {
+				pt := f.FromSelectionIndex(0)
+				nearlyEqual(c, content.X+gutter+1, pt.X)
+				nearlyEqual(c, content.Y, pt.Y)
+			},
+		},
+		{
+			name: "hit test",
+			text: "abcdefgh",
+			wrap: true,
+			check: func(c check.Checker, f *Field, content geom.Rect, gutter float32) {
+				advance := f.Font.SimpleWidth("a")
+				where := geom.NewPoint(content.X+gutter+1+2*advance+advance/4, content.Y+f.Font.LineHeight()/2)
+				c.Equal(2, f.ToSelectionIndex(where))
+			},
+		},
+		{
+			name: "accessibility line bounds",
+			text: "abc",
+			wrap: true,
+			check: func(c check.Checker, f *Field, content geom.Rect, gutter float32) {
+				lines := f.axTextLines()
+				c.Equal(1, len(lines))
+				nearlyEqual(c, content.X+gutter+1, lines[0].Bounds.X)
+			},
+		},
+		{
+			name: "autoscroll keeps the caret out of the gutter",
+			text: longLine,
+			check: func(c check.Checker, f *Field, content geom.Rect, gutter float32) {
+				f.SetSelectionToStart()
+				f.SetSelectionToEnd()
+				c.True(f.ScrollOffset().X < 0, "the end of the line should have been scrolled into view")
+				// The last caret position the scrolling has left behind the gutter.
+				pos := len(f.runes)
+				for pos > 0 && f.FromSelectionIndex(pos).X >= content.X+gutter {
+					pos--
+				}
+				c.True(f.FromSelectionIndex(pos).X >= content.X, "the caret should start out behind the gutter")
+				f.SetSelectionTo(pos)
+				x := f.FromSelectionIndex(pos).X
+				c.True(x >= content.X+gutter, "the caret at %v should have been scrolled out from behind the gutter", x)
+			},
+		},
+		{
+			name: "accessibility scrolling keeps the range out of the gutter",
+			text: longLine,
+			check: func(c check.Checker, f *Field, content geom.Rect, gutter float32) {
+				f.SetSelectionToStart()
+				f.SetSelectionToEnd()
+				rect := f.axScrollRectIntoView(geom.NewRect(content.X+1, content.Y, f.Font.SimpleWidth("a"),
+					f.Font.LineHeight()))
+				nearlyEqual(c, content.X+gutter+1, rect.X)
+			},
+		},
+		{
+			name: "a press in the gutter lands at the start of the row",
+			text: longLine + "\n" + longLine,
+			check: func(c check.Checker, f *Field, content geom.Rect, _ float32) {
+				f.SetSelectionToStart()
+				f.SetSelectionToEnd()
+				c.True(f.ScrollOffset().X < 0, "the end of the line should have been scrolled into view")
+				f.DefaultMouseDown(geom.NewPoint(content.X+1, content.Y+f.Font.LineHeight()*1.5), ButtonLeft, 1,
+					mod.None)
+				c.Equal(len(longLine)+1, f.selectionStart)
+				c.Equal(len(longLine)+1, f.selectionEnd)
+			},
+		},
+		{
+			name: "up and down keep the column of a caret scrolled behind the gutter",
+			text: longLine + "\n" + longLine,
+			check: func(c check.Checker, f *Field, content geom.Rect, gutter float32) {
+				next := len(longLine) + 1
+				f.SetSelectionTo(10)
+				f.axScrollRangeIntoView(95, 100)
+				c.True(f.FromSelectionIndex(10).X < content.X+gutter, "the caret should be behind the gutter")
+				f.DefaultKeyDown(KeyDown, 0, false)
+				c.Equal(next+10, f.selectionEnd)
+				f.axScrollRangeIntoView(next+95, next+100)
+				c.True(f.FromSelectionIndex(next+10).X < content.X+gutter, "the caret should be behind the gutter")
+				f.DefaultKeyDown(KeyUp, 0, false)
+				c.Equal(10, f.selectionEnd)
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := check.New(t)
+			f := lineNumberTestField(tc.text, tc.wrap, 200, 3)
+			_, gutter := f.lineNumberGutter()
+			c.True(gutter > 0, "the field should have a gutter")
+			tc.check(c, f, f.ContentRect(false), gutter)
+		})
+	}
+}
+
+// TestFieldLineNumberGutterWidth verifies that the gutter has room for at least two digits, and that it widens as the
+// line count gains a digit and as the font grows.
+func TestFieldLineNumberGutterWidth(t *testing.T) {
+	for _, tc := range []struct {
+		change func(f *Field)
+		name   string
+		text   string
+		wider  bool
+	}{
+		{
+			name:   "at least two digits",
+			text:   "x",
+			change: func(f *Field) { f.SetText(strings.Repeat("x\n", 9) + "x") },
+		},
+		{
+			name: "an edit adds a digit",
+			text: strings.Repeat("x\n", 98) + "x",
+			change: func(f *Field) {
+				f.SetSelectionToEnd()
+				f.DefaultRuneTyped('\n')
+			},
+			wider: true,
+		},
+		{
+			name:   "follows the font",
+			text:   "x",
+			change: func(f *Field) { f.Font = f.Font.Face().Font(f.Font.Size() * 2) },
+			wider:  true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := check.New(t)
+			f := NewMultiLineField()
+			f.Font = MonospacedFont
+			f.SetText(tc.text)
+			f.SetShowLineNumbers(true)
+			_, before := f.lineNumberGutter()
+			tc.change(f)
+			_, after := f.lineNumberGutter()
+			if tc.wider {
+				c.True(after > before, "the gutter should have widened from %v, but is %v", before, after)
+			} else {
+				c.Equal(before, after)
+			}
+		})
+	}
+}
+
+// TestFieldDrawsLineNumbers verifies that the gutter shows a number beside the first row of each line and nothing
+// beside the rows a wrapped line continues on, and that a selection scrolled under it is not drawn there.
+func TestFieldDrawsLineNumbers(t *testing.T) {
+	for _, tc := range []struct {
+		prepare func(f *Field, w *Window)
+		check   func(c check.Checker, f *Field, gutterAt func(row int) (ink, selection bool))
+		name    string
+		text    string
+		wrap    bool
+	}{
+		{
+			name: "trailing line feed",
+			text: "a\n",
+			wrap: true,
+			check: func(c check.Checker, f *Field, gutterAt func(row int) (ink, selection bool)) {
+				c.Equal(2, len(f.lines))
+				for row := range 2 {
+					ink, _ := gutterAt(row)
+					c.True(ink, "row %d should be numbered", row)
+				}
+			},
+		},
+		{
+			name: "wrapped rows unnumbered",
+			text: strings.Repeat("ab ", 55) + "ab\nb",
+			wrap: true,
+			check: func(c check.Checker, f *Field, gutterAt func(row int) (ink, selection bool)) {
+				c.True(len(f.lines) > 2, "the first line should wrap")
+				for row := range f.lines {
+					ink, _ := gutterAt(row)
+					c.Equal(row == 0 || row == len(f.lines)-1, ink, "row %d", row)
+				}
+			},
+		},
+		{
+			name: "empty field shows 1",
+			wrap: true,
+			check: func(c check.Checker, _ *Field, gutterAt func(row int) (ink, selection bool)) {
+				ink, _ := gutterAt(0)
+				c.True(ink, "the empty field should be numbered")
+			},
+		},
+		{
+			name: "scrolled selection stays out of the gutter",
+			text: strings.Repeat("a", 100),
+			prepare: func(f *Field, w *Window) {
+				w.focused = true
+				w.focus = f.AsPanel()
+				f.setSelection(0, len(f.runes), 0) // The anchor at the start keeps the end in view.
+			},
+			check: func(c check.Checker, f *Field, gutterAt func(row int) (ink, selection bool)) {
+				c.True(f.ScrollOffset().X < 0, "the end of the line should have been scrolled into view")
+				ink, selection := gutterAt(0)
+				c.True(ink, "the row should be numbered")
+				c.False(selection, "the selection should not be drawn in the gutter")
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := check.New(t)
+			swapRedrawSet(t)
+			w := newRedrawTestWindow()
+			f := lineNumberTestField(tc.text, tc.wrap, 200, 12)
+			w.root.AddChild(f)
+			f.pending = true // Keep scheduleBlink from queuing a blink task in this headless test.
+			f.EditableInk = Transparent
+			f.OnEditableInk = Black
+			f.SelectionInk = Blue
+			f.OnSelectionInk = White
+			if tc.prepare != nil {
+				tc.prepare(f, w)
+			}
+			frame := f.FrameRect()
+			cnv, pix := newPixmapCanvas(int32(frame.Width)+1, int32(frame.Height)+1)
+			f.DefaultDraw(cnv, f.ContentRect(true))
+
+			content := f.ContentRect(false)
+			_, gutter := f.lineNumberGutter()
+			tops := []float32{content.Y + f.scrollOffset.Y}
+			for _, line := range f.lines {
+				tops = append(tops, tops[len(tops)-1]+max(line.Height(), f.Font.LineHeight()))
+			}
+			if len(f.lines) == 0 {
+				tops = append(tops, tops[0]+f.Font.LineHeight())
+			}
+			gutterAt := func(row int) (ink, selection bool) {
+				for y := int32(tops[row]) + 1; y < int32(tops[row+1])-1; y++ {
+					for x := int32(content.X); x < int32(content.X+gutter)-1; x++ {
+						px := pix.Pix[int(y)*int(pix.RowPixels)+int(x)]
+						if px>>24 != 0 {
+							ink = true
+						}
+						if px>>24 == 0xFF && (px>>16)&0xFF > 0xC0 && (px>>8)&0xFF < 0x40 && px&0xFF < 0x40 {
+							selection = true
+						}
+					}
+				}
+				return ink, selection
+			}
+			tc.check(c, f, gutterAt)
+		})
+	}
 }

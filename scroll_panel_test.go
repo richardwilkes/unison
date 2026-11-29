@@ -16,6 +16,7 @@ import (
 	"github.com/richardwilkes/toolbox/v2/geom"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/behavior"
+	"github.com/richardwilkes/unison/enums/mod"
 )
 
 // resizablePanel returns a panel whose preferred size tracks *w and *h, so a test can grow or shrink its content the
@@ -214,6 +215,60 @@ func TestScrollPanelScrollRectIntoViewReachesEnclosingPanel(t *testing.T) {
 			c.Equal(tc.innerScroll, v, "how far the inner panel scrolled")
 			_, v = outer.Position()
 			c.Equal(tc.outerScroll, v, "how far the outer panel scrolled")
+		})
+	}
+}
+
+// TestScrollPanelMouseWheelLeavesUnscrollableAxesToParents verifies that a wheel event scrolls a panel only along the
+// axes it has room to scroll, and that the rest is left to the panels enclosing it: unhandled when nothing was used,
+// which has the window offer the event to them, or handed on directly when just one axis was. The inner panel is 200
+// by 100 and sits at the top of an outer one with room to scroll both ways.
+func TestScrollPanelMouseWheelLeavesUnscrollableAxesToParents(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		// contentHeight is the height of the inner panel's 300-wide content.
+		contentHeight float32
+		delta         geom.Point
+		handled       bool
+		// inner and outer are how far each panel is to scroll, horizontally and vertically.
+		inner geom.Point
+		outer geom.Point
+	}{
+		{name: "no room along the axis", contentHeight: 100, delta: geom.NewPoint(0, -10)},
+		{
+			name: "room along the axis", contentHeight: 200, delta: geom.NewPoint(0, -10), handled: true,
+			inner: geom.NewPoint(0, 10),
+		},
+		{name: "at the end of its room", contentHeight: 200, delta: geom.NewPoint(0, 10), handled: true},
+		{
+			name: "room along one axis of two", contentHeight: 100, delta: geom.NewPoint(-10, -10), handled: true,
+			inner: geom.NewPoint(10, 0), outer: geom.NewPoint(0, 10),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := check.New(t)
+			one := func() float32 { return 1 }
+			contentW := float32(300)
+			inner := unison.NewScrollPanel()
+			inner.MouseWheelMultiplier = one
+			inner.SetContent(resizablePanel(&contentW, &tc.contentHeight), behavior.Unmodified, behavior.Unmodified)
+			inner.SetLayoutData(&unison.FlexLayoutData{SizeHint: geom.NewSize(200, 100)})
+			spacerW, spacerH := float32(400), float32(1000)
+			column := unison.NewPanel()
+			column.SetLayout(&unison.FlexLayout{Columns: 1})
+			column.AddChild(inner)
+			column.AddChild(resizablePanel(&spacerW, &spacerH))
+			outer := unison.NewScrollPanel()
+			outer.MouseWheelMultiplier = one
+			outer.SetContent(column, behavior.Unmodified, behavior.Unmodified)
+			outer.SetFrameRect(geom.NewRect(0, 0, 200, 300))
+			outer.ValidateLayout()
+
+			c.Equal(tc.handled, inner.MouseWheelCallback(geom.NewPoint(50, 50), tc.delta, mod.None))
+			h, v := inner.Position()
+			c.Equal(tc.inner, geom.NewPoint(h, v), "how far the inner panel scrolled")
+			h, v = outer.Position()
+			c.Equal(tc.outer, geom.NewPoint(h, v), "how far the outer panel scrolled")
 		})
 	}
 }

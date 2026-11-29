@@ -15,6 +15,7 @@ import (
 
 	"github.com/richardwilkes/toolbox/v2/check"
 	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v2/xmath"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/align"
 )
@@ -29,6 +30,20 @@ func sizedPanel(minSize, prefSize geom.Size) *unison.Panel {
 	p := unison.NewPanel()
 	p.SetSizer(func(_ geom.Size) (mn, pref, mx geom.Size) {
 		return minSize, prefSize, unison.MaxSize(prefSize)
+	})
+	return p
+}
+
+// wrappingPanel returns a panel that sizes itself like a run of text in a scroller: length wide on one line of
+// lineHeight, wrapped into as many lines as a hinted width requires, and able to shrink to half its height.
+func wrappingPanel(length, lineHeight float32) *unison.Panel {
+	p := unison.NewPanel()
+	p.SetSizer(func(hint geom.Size) (mn, pref, mx geom.Size) {
+		pref = geom.NewSize(length, lineHeight)
+		if hint.Width > 0 {
+			pref = geom.NewSize(hint.Width, xmath.Ceil(length/hint.Width)*lineHeight)
+		}
+		return geom.NewSize(1, pref.Height/2), pref, unison.MaxSize(pref)
 	})
 	return p
 }
@@ -224,6 +239,75 @@ func TestFlexLayoutHGrabMinWidthNextToFixedColumn(t *testing.T) {
 				c.Equal(float32(40), label.FrameRect().Width)
 			}
 			c.Equal(tc.minWidth, field.FrameRect().Width)
+		})
+	}
+}
+
+// TestFlexLayoutHintedChildHeightMatchesItsWidth checks that a child given a SizeHint.Width but no SizeHint.Height is
+// as tall as it asks to be at the width it is laid out at, and that the layout's sizes, taken without a width, agree.
+func TestFlexLayoutHintedChildHeightMatchesItsWidth(t *testing.T) {
+	for _, tc := range []struct {
+		above     *unison.Panel
+		name      string
+		wantFrame geom.Rect
+		wantMin   geom.Size
+		wantPref  geom.Size
+		minHeight float32
+		hAlign    align.Enum
+	}{
+		{
+			name:      "filling a column of that width",
+			hAlign:    align.Fill,
+			wantMin:   geom.NewSize(100, 20),
+			wantPref:  geom.NewSize(100, 40),
+			wantFrame: geom.NewRect(0, 0, 100, 40),
+		},
+		{
+			name:      "start-aligned in a wider column",
+			above:     fixedPanel(200, 20),
+			hAlign:    align.Start,
+			wantMin:   geom.NewSize(200, 40),
+			wantPref:  geom.NewSize(200, 60),
+			wantFrame: geom.NewRect(0, 20, 100, 40),
+		},
+		{
+			// At the column's width of 200, the child needs half the height it does at the hinted 100.
+			name:      "filling a wider column",
+			above:     fixedPanel(200, 20),
+			hAlign:    align.Fill,
+			wantMin:   geom.NewSize(200, 30),
+			wantPref:  geom.NewSize(200, 40),
+			wantFrame: geom.NewRect(0, 20, 200, 20),
+		},
+		{
+			name:      "floored at its MinSize.Height",
+			hAlign:    align.Fill,
+			minHeight: 50,
+			wantMin:   geom.NewSize(100, 50),
+			wantPref:  geom.NewSize(100, 50),
+			wantFrame: geom.NewRect(0, 0, 100, 50),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := check.New(t)
+			// Four lines at the hinted width of 100, but one line without a width.
+			child := wrappingPanel(400, 10)
+			child.SetLayoutData(&unison.FlexLayoutData{
+				SizeHint: geom.NewSize(100, 0),
+				MinSize:  geom.NewSize(0, tc.minHeight),
+				HAlign:   tc.hAlign,
+			})
+			var children []*unison.Panel
+			if tc.above != nil {
+				children = append(children, tc.above)
+			}
+			parent := newFlexParent(&unison.FlexLayout{Columns: 1}, append(children, child)...)
+			minSize, prefSize, _ := parent.Sizes(geom.Size{})
+			c.Equal(tc.wantMin, minSize)
+			c.Equal(tc.wantPref, prefSize)
+			parent.SetFrameRect(geom.NewRect(0, 0, tc.wantPref.Width, 100))
+			parent.ValidateLayout()
+			c.Equal(tc.wantFrame, child.FrameRect())
 		})
 	}
 }

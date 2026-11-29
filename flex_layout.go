@@ -145,7 +145,21 @@ func (f *FlexLayout) prepChildren(target *Panel, useMinimumSize bool) []*Panel {
 	var hint geom.Size
 	children := target.Children()
 	for _, child := range children {
-		getDataFromTarget(child).computeCacheSize(f.sizingCacheData(child, hint), hint, useMinimumSize)
+		data := getDataFromTarget(child)
+		data.computeCacheSize(f.sizingCacheData(child, hint), hint, useMinimumSize)
+		if data.SizeHint.Width > 0 && data.SizeHint.Height <= 0 {
+			// A child's height can depend on its width, as wrapped text's does, so take it at the hinted width. The
+			// widths and minimums are left as they are, since adjustColumnWidths sizes the columns from them.
+			sizing := f.sizingCacheData(child, geom.NewSize(data.cacheSize.Width, 0))
+			if useMinimumSize {
+				data.cacheSize.Height = sizing.minSize.Height
+			} else {
+				data.cacheSize.Height = sizing.prefSize.Height
+			}
+			if data.MinSize.Height > 0 && data.cacheSize.Height < data.MinSize.Height {
+				data.cacheSize.Height = data.MinSize.Height
+			}
+		}
 	}
 	return children
 }
@@ -444,26 +458,25 @@ func (f *FlexLayout) getData(grid [][]*Panel, row, column int, first bool) *Flex
 }
 
 func (f *FlexLayout) wrap(width float32, grid [][]*Panel, widths []float32, useMinimumSize bool) {
-	if width > 0 {
-		for j := 0; j < f.Columns; j++ {
-			for i := 0; i < f.rows; i++ {
-				data := f.getData(grid, i, j, false)
-				if data != nil {
-					if data.SizeHint.Height < 1 {
-						hSpan := max(1, min(data.HSpan, f.Columns))
-						var currentWidth float32
-						for k := range hSpan {
-							currentWidth += widths[j-k]
-						}
-						currentWidth += float32(hSpan-1) * f.HSpacing
-						if currentWidth != data.cacheSize.Width && data.HAlign == align.Fill || data.cacheSize.Width > currentWidth {
-							hint := geom.NewSize(max(data.minCacheSize.Width, currentWidth), 0)
-							data.computeCacheSize(f.sizingCacheData(grid[i][j], hint), hint, useMinimumSize)
-							minimumHeight := data.MinSize.Height
-							if data.VGrab && minimumHeight > 0 && data.cacheSize.Height < minimumHeight {
-								data.cacheSize.Height = minimumHeight
-							}
-						}
+	for j := 0; j < f.Columns; j++ {
+		for i := 0; i < f.rows; i++ {
+			data := f.getData(grid, i, j, false)
+			// With no width to fit, only a child with a hinted width is rewrapped, so that one filling a wider column
+			// does not keep the height it has at the narrower hint. Other children were sized at their preferred
+			// widths, which leave nothing to unwrap.
+			if data != nil && data.SizeHint.Height < 1 && (width > 0 || data.SizeHint.Width > 0) {
+				hSpan := max(1, min(data.HSpan, f.Columns))
+				var currentWidth float32
+				for k := range hSpan {
+					currentWidth += widths[j-k]
+				}
+				currentWidth += float32(hSpan-1) * f.HSpacing
+				if currentWidth != data.cacheSize.Width && data.HAlign == align.Fill || data.cacheSize.Width > currentWidth {
+					hint := geom.NewSize(max(data.minCacheSize.Width, currentWidth), 0)
+					data.computeCacheSize(f.sizingCacheData(grid[i][j], hint), hint, useMinimumSize)
+					minimumHeight := data.MinSize.Height
+					if data.VGrab && minimumHeight > 0 && data.cacheSize.Height < minimumHeight {
+						data.cacheSize.Height = minimumHeight
 					}
 				}
 			}

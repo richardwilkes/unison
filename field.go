@@ -12,11 +12,13 @@ package unison
 import (
 	"math"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v2/xmath"
 	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/align"
 	"github.com/richardwilkes/unison/enums/mod"
@@ -80,6 +82,7 @@ type Field struct {
 	axLineCache        []accessibility.Line
 	Watermark          string
 	linesBuiltWithFont FontDescriptor
+	digitWidthFont     FontDescriptor
 	forceShowUntil     time.Time
 	FieldTheme
 	Panel
@@ -87,14 +90,17 @@ type Field struct {
 	selectionStart     int
 	selectionEnd       int
 	selectionAnchor    int
+	lineNumberDigits   int
 	scrollOffset       geom.Point
 	linesBuiltFor      float32
+	digitWidth         float32
 	linesBuiltWithRune rune
 	ObscurementRune    rune
 	AutoScroll         bool
 	NoSelectAllOnFocus bool
 	multiLine          bool
 	wrap               bool
+	showLineNumbers    bool
 	showCursor         bool
 	pending            bool
 	extendByWord       bool
@@ -174,6 +180,62 @@ func (f *Field) SetWrap(wrap bool) {
 	}
 }
 
+// ShowLineNumbers returns true if this field numbers its lines.
+func (f *Field) ShowLineNumbers() bool {
+	return f.showLineNumbers
+}
+
+// SetShowLineNumbers sets whether this field numbers its lines in a gutter along its left edge. The gutter's width
+// comes out of the room for the text and grows as the line count gains digits. A line is what line feeds separate, so
+// the rows of a wrapped line share one number. Off by default.
+func (f *Field) SetShowLineNumbers(show bool) {
+	if show != f.showLineNumbers {
+		f.showLineNumbers = show
+		f.MarkForLayoutAndRedraw()
+	}
+}
+
+// lineNumberGutter returns the right edge the line numbers align to and the width of the gutter they are drawn in, both
+// measured from the left of the content rect, or zeros when the field does not number its lines.
+func (f *Field) lineNumberGutter() (numbers, gutter float32) {
+	if !f.showLineNumbers {
+		return 0, 0
+	}
+	if f.lineNumberDigits == 0 {
+		count := 1
+		for _, r := range f.runes {
+			if r == '\n' {
+				count++
+			}
+		}
+		f.lineNumberDigits = max(len(strconv.Itoa(count)), 2)
+	}
+	if fd := f.Font.Descriptor(); fd != f.digitWidthFont {
+		f.digitWidth = 0
+		for _, width := range f.Font.GlyphWidths(f.Font.RunesToGlyphs([]rune("0123456789"))) {
+			f.digitWidth = max(f.digitWidth, width)
+		}
+		f.digitWidthFont = fd
+	}
+	numbers = float32(f.lineNumberDigits) * f.digitWidth
+	return numbers, xmath.Ceil(numbers + f.digitWidth)
+}
+
+// textRect returns the content rect less the line number gutter, which is the room for the text.
+func (f *Field) textRect() geom.Rect {
+	rect := f.ContentRect(false)
+	_, gutter := f.lineNumberGutter()
+	rect.X += gutter
+	rect.Width = max(rect.Width-gutter, 0)
+	return rect
+}
+
+// runesChanged discards the laid-out lines and the digit count of the line numbers. Call it whenever the runes change.
+func (f *Field) runesChanged() {
+	f.linesBuiltFor = -1
+	f.lineNumberDigits = 0
+}
+
 // SetMinimumTextWidthUsing sets the MinimumTextWidth by measuring the provided candidates and using the widest.
 func (f *Field) SetMinimumTextWidthUsing(candidates ...string) {
 	var width float32
@@ -191,7 +253,8 @@ func (f *Field) DefaultSizes(hint geom.Size) (minSize, prefSize, maxSize geom.Si
 	if b := f.Border(); b != nil {
 		insets = b.Insets()
 	}
-	lines, _ := f.buildLines(hint.Width - (2 + insets.Width()))
+	_, gutter := f.lineNumberGutter()
+	lines, _ := f.buildLines(hint.Width - (2 + gutter + insets.Width()))
 	for _, line := range lines {
 		size := line.Extents()
 		if prefSize.Width < size.Width {
@@ -205,8 +268,8 @@ func (f *Field) DefaultSizes(hint geom.Size) (minSize, prefSize, maxSize geom.Si
 	if height := f.Font.LineHeight(); prefSize.Height < height {
 		prefSize.Height = height
 	}
-	prefSize.Width += 2 // Allow room for the cursor on either side of the text
-	minWidth := f.MinimumTextWidth + 2 + insets.Width()
+	prefSize.Width += 2 + gutter // Allow room for the cursor on either side of the text, and for the line numbers
+	minWidth := f.MinimumTextWidth + 2 + gutter + insets.Width()
 	prefSize = prefSize.Add(insets.Size()).Ceil()
 	if hint.Width >= 1 && hint.Width < minWidth {
 		hint.Width = minWidth
@@ -242,7 +305,7 @@ func (f *Field) prepareLines(width float32) {
 }
 
 func (f *Field) prepareLinesForCurrentWidth() {
-	f.prepareLines(f.ContentRect(false).Width - 2)
+	f.prepareLines(f.textRect().Width - 2)
 }
 
 func (f *Field) buildLines(wrapWidth float32) (lines []*Text, endsWithLineFeed []lineEndingType) {
@@ -330,9 +393,15 @@ func (f *Field) DefaultDraw(canvas *Canvas, _ geom.Rect) {
 		wash := &ColorFilteredInk{OriginalInk: f.ErrorInk, ColorFilter: alpha20Filter()}
 		canvas.DrawRect(rect, wash.Paint(canvas, rect, paintstyle.Fill))
 	}
-	rect = f.ContentRect(false)
-	canvas.ClipRect(rect, pathop.Intersect, false)
+	content := f.ContentRect(false)
+	canvas.ClipRect(content, pathop.Intersect, false)
+	rect = f.textRect()
 	f.prepareLines(rect.Width - 2)
+	if f.AutoScroll {
+		// A resize or a change of font, obscurement, wrapping or line numbers can leave the offset out of range without
+		// the selection moving. Clamping, rather than revealing the caret, leaves the view where the person put it.
+		f.clampScrollOffset(rect)
+	}
 	ink := fg
 	if !enabled {
 		ink = &ColorFilteredInk{
@@ -340,18 +409,34 @@ func (f *Field) DefaultDraw(canvas *Canvas, _ geom.Rect) {
 			ColorFilter: Grayscale30Filter(),
 		}
 	}
+	if numbers, gutter := f.lineNumberGutter(); gutter > 0 {
+		numberInk := ink
+		if enabled {
+			numberInk = &ColorFilteredInk{
+				OriginalInk: fg,
+				ColorFilter: Alpha50Filter(),
+			}
+		}
+		f.drawLineNumbers(canvas, content, numbers, numberInk)
+		canvas.ClipRect(rect, pathop.Intersect, false)
+	}
 	textTop := rect.Y + f.scrollOffset.Y
 	focused := f.Focused()
 	hasSelectionRange := f.HasSelectionRange()
 	start := 0
 	if len(f.runes) == 0 {
 		if f.Watermark != "" {
-			text := NewText(f.Watermark, &TextDecoration{
-				Font: f.Font,
-				OnBackgroundInk: &ColorFilteredInk{
-					OriginalInk: ink,
+			// The disabled ink is already faded to 30%, which another 30% filter would take down to 9%.
+			watermarkInk := ink
+			if enabled {
+				watermarkInk = &ColorFilteredInk{
+					OriginalInk: fg,
 					ColorFilter: Alpha30Filter(),
-				},
+				}
+			}
+			text := NewText(f.Watermark, &TextDecoration{
+				Font:            f.Font,
+				OnBackgroundInk: watermarkInk,
 			})
 			text.Draw(canvas, geom.NewPoint(f.textLeft(text, rect), textTop+text.Baseline()))
 		}
@@ -427,6 +512,30 @@ func (f *Field) DefaultDraw(canvas *Canvas, _ geom.Rect) {
 			textTop += textHeight
 			start = end
 		}
+	}
+}
+
+// drawLineNumbers draws the number of each line beside its first row, right-aligned at numbers past the left of
+// content. A row starts a line when it is the first or follows a line feed.
+func (f *Field) drawLineNumbers(canvas *Canvas, content geom.Rect, numbers float32, ink Ink) {
+	paint := ink.Paint(canvas, content, paintstyle.Fill)
+	right := content.X + numbers
+	top := content.Y + f.scrollOffset.Y
+	if len(f.lines) == 0 {
+		canvas.DrawSimpleString("1", geom.NewPoint(right-f.Font.SimpleWidth("1"), top+f.Font.Baseline()), f.Font, paint)
+		return
+	}
+	n := 1
+	for i, line := range f.lines {
+		if top >= content.Bottom() {
+			break
+		}
+		if i == 0 || f.endsWithLineFeed[i-1] == hardLineEnding {
+			s := strconv.Itoa(n)
+			canvas.DrawSimpleString(s, geom.NewPoint(right-f.Font.SimpleWidth(s), top+line.Baseline()), f.Font, paint)
+			n++
+		}
+		top += max(line.Height(), f.Font.LineHeight())
 	}
 }
 
@@ -613,9 +722,10 @@ func (f *Field) DefaultMouseDrag(where geom.Point, button int, _ mod.Modifiers) 
 	return true
 }
 
-// DefaultUpdateCursor provides the default cursor update handling.
-func (f *Field) DefaultUpdateCursor(_ geom.Point) *Cursor {
-	if f.Enabled() {
+// DefaultUpdateCursor provides the default cursor update handling: the text cursor over the text of an enabled field,
+// and the arrow cursor over its line number gutter or anywhere over a disabled field.
+func (f *Field) DefaultUpdateCursor(where geom.Point) *Cursor {
+	if f.Enabled() && (!f.showLineNumbers || where.X >= f.textRect().X) {
 		return TextCursor()
 	}
 	return ArrowCursor()
@@ -680,7 +790,8 @@ func (f *Field) DefaultKeyDown(keyCode KeyCode, mods mod.Modifiers, _repeat bool
 		} else if f.selectionStart < len(f.runes) {
 			before := f.GetFieldState()
 			f.runes = append(f.runes[:f.selectionStart], f.runes[f.selectionStart+1:]...)
-			f.linesBuiltFor = -1
+			f.runesChanged()
+			f.autoScroll() // The selection did not move, so scroll for the text that did.
 			f.notifyOfModification(before, f.GetFieldState())
 		}
 		f.MarkForRedraw()
@@ -741,7 +852,7 @@ func (f *Field) DefaultRuneTyped(ch rune) bool {
 		f.runes = append(f.runes[:f.selectionStart], f.runes[f.selectionEnd:]...)
 	}
 	f.runes = append(f.runes[:f.selectionStart], append([]rune{ch}, f.runes[f.selectionStart:]...)...)
-	f.linesBuiltFor = -1
+	f.runesChanged()
 	f.SetSelectionTo(f.selectionStart + 1)
 	f.notifyOfModification(before, f.GetFieldState())
 	return true
@@ -768,12 +879,7 @@ func (f *Field) handleEnd(lineOnly, extend bool) {
 	f.undoID = NextUndoID()
 	switch {
 	case lineOnly:
-		var end int
-		if f.selectionEnd == len(f.runes) || f.runes[f.selectionEnd] == '\n' {
-			end = f.findNextLineBreak(f.selectionEnd - 1)
-		} else {
-			end = f.findNextLineBreak(f.selectionEnd)
-		}
+		end := f.findNextLineBreak(f.selectionEnd)
 		if extend {
 			f.setSelection(f.selectionStart, end, f.selectionStart)
 		} else {
@@ -894,7 +1000,7 @@ func (f *Field) handleArrowUp(extend, byWord bool) {
 			if f.selectionStart == anchor {
 				pt := f.FromSelectionIndex(f.selectionEnd)
 				pt.Y--
-				pos := f.ToSelectionIndex(pt)
+				pos := f.runeIndexAt(pt)
 				if byWord {
 					start, _ := f.findWordAt(f.scanLeftToWordPart(pos))
 					pos = min(max(start, anchor), pos)
@@ -903,7 +1009,7 @@ func (f *Field) handleArrowUp(extend, byWord bool) {
 			} else {
 				pt := f.FromSelectionIndex(f.selectionStart)
 				pt.Y--
-				pos := f.ToSelectionIndex(pt)
+				pos := f.runeIndexAt(pt)
 				if byWord {
 					start, _ := f.findWordAt(f.scanLeftToWordPart(pos))
 					pos = min(start, pos)
@@ -916,7 +1022,7 @@ func (f *Field) handleArrowUp(extend, byWord bool) {
 	} else {
 		pt := f.FromSelectionIndex(f.selectionStart)
 		pt.Y--
-		pos := f.ToSelectionIndex(pt)
+		pos := f.runeIndexAt(pt)
 		if byWord {
 			start, _ := f.findWordAt(f.scanLeftToWordPart(pos))
 			pos = min(start, pos)
@@ -937,7 +1043,7 @@ func (f *Field) handleArrowDown(extend, byWord bool) {
 			if f.selectionEnd == anchor {
 				pt := f.FromSelectionIndex(f.selectionStart)
 				pt.Y += 1 + f.lineHeightAt(pt.Y)
-				pos := f.ToSelectionIndex(pt)
+				pos := f.runeIndexAt(pt)
 				if byWord {
 					_, end := f.findWordAt(f.scanRightToWordPart(pos))
 					pos = max(min(end, anchor), pos)
@@ -946,7 +1052,7 @@ func (f *Field) handleArrowDown(extend, byWord bool) {
 			} else {
 				pt := f.FromSelectionIndex(f.selectionEnd)
 				pt.Y += 1 + f.lineHeightAt(pt.Y)
-				pos := f.ToSelectionIndex(pt)
+				pos := f.runeIndexAt(pt)
 				if byWord {
 					_, end := f.findWordAt(f.scanRightToWordPart(pos))
 					pos = max(end, pos)
@@ -959,7 +1065,7 @@ func (f *Field) handleArrowDown(extend, byWord bool) {
 	} else {
 		pt := f.FromSelectionIndex(f.selectionEnd)
 		pt.Y += 1 + f.lineHeightAt(pt.Y)
-		pos := f.ToSelectionIndex(pt)
+		pos := f.runeIndexAt(pt)
 		if byWord {
 			_, end := f.findWordAt(f.scanRightToWordPart(pos))
 			pos = max(end, pos)
@@ -1035,14 +1141,17 @@ func (f *Field) replaceRunes(start, end int, text string) {
 		f.runes = append(f.runes[:start], f.runes[end:]...)
 	}
 	f.runes = append(f.runes[:start], append(runes, f.runes[start:]...)...)
-	f.linesBuiltFor = -1
+	f.runesChanged()
 	f.SetSelectionTo(start + len(runes))
+	if end > start || len(runes) != 0 {
+		f.autoScroll() // The selection may not have moved, so scroll for the text that did.
+	}
 	f.notifyOfModification(before, f.GetFieldState())
 }
 
 // RunesIfPasted returns the resulting runes if the given input was pasted into the field.
 func (f *Field) RunesIfPasted(input []rune) []rune {
-	runes := f.sanitize(input)
+	runes := f.sanitize(slices.Clone(input))
 	result := make([]rune, 0, len(runes)+len(f.runes))
 	result = append(result, f.runes[:f.selectionStart]...)
 	result = append(result, runes...)
@@ -1059,7 +1168,7 @@ func (f *Field) Delete() {
 	if f.CanDelete() {
 		f.undoID = NextUndoID()
 		before := f.GetFieldState()
-		f.linesBuiltFor = -1
+		f.runesChanged()
 		if f.HasSelectionRange() {
 			f.runes = append(f.runes[:f.selectionStart], f.runes[f.selectionEnd:]...)
 			f.SetSelectionTo(f.selectionStart)
@@ -1094,8 +1203,9 @@ func (f *Field) SetText(text string) {
 	if !slices.Equal(runes, f.runes) {
 		before := f.GetFieldState()
 		f.runes = runes
-		f.linesBuiltFor = -1
+		f.runesChanged()
 		f.SetSelectionToEnd()
+		f.autoScroll() // The selection may not have moved, so scroll for the text that did.
 		f.notifyOfModification(before, f.GetFieldState())
 	}
 }
@@ -1230,7 +1340,8 @@ func (f *Field) ScrollOffset() geom.Point {
 	return f.scrollOffset
 }
 
-// SetScrollOffset sets the autoscroll offset to the specified value.
+// SetScrollOffset sets the autoscroll offset to the specified value. Drawing the field brings an offset that scrolls
+// the text further than revealing its ends needs back within that range.
 func (f *Field) SetScrollOffset(offset geom.Point) {
 	if f.AutoScroll && f.scrollOffset != offset {
 		f.scrollOffset = offset
@@ -1242,26 +1353,29 @@ func (f *Field) autoScroll() {
 	if !f.AutoScroll {
 		return
 	}
-	rect := f.ContentRect(false)
+	rect := f.textRect()
 	original := f.scrollOffset
 	if rect.Width > 0 {
+		// Keep the caret 1 px inside either side, where textLeftForWidth puts it for text aligned to that side.
+		leftEdge := rect.X + 1
+		rightEdge := max(rect.Right()-1, leftEdge)
 		if f.selectionStart == f.selectionAnchor {
 			right := f.FromSelectionIndex(f.selectionEnd).X
-			if right < rect.X {
+			if right < leftEdge {
 				f.scrollOffset.X = 0
-				f.scrollOffset.X = rect.X - f.FromSelectionIndex(f.selectionEnd).X
-			} else if right >= rect.Right() {
+				f.scrollOffset.X = leftEdge - f.FromSelectionIndex(f.selectionEnd).X
+			} else if right > rightEdge {
 				f.scrollOffset.X = 0
-				f.scrollOffset.X = rect.Right() - 1 - f.FromSelectionIndex(f.selectionEnd).X
+				f.scrollOffset.X = rightEdge - f.FromSelectionIndex(f.selectionEnd).X
 			}
 		} else {
 			left := f.FromSelectionIndex(f.selectionStart).X
-			if left < rect.X {
+			if left < leftEdge {
 				f.scrollOffset.X = 0
-				f.scrollOffset.X = rect.X - f.FromSelectionIndex(f.selectionStart).X
-			} else if left >= rect.Right() {
+				f.scrollOffset.X = leftEdge - f.FromSelectionIndex(f.selectionStart).X
+			} else if left > rightEdge {
 				f.scrollOffset.X = 0
-				f.scrollOffset.X = rect.Right() - 1 - f.FromSelectionIndex(f.selectionStart).X
+				f.scrollOffset.X = rightEdge - f.FromSelectionIndex(f.selectionStart).X
 			}
 		}
 	}
@@ -1274,7 +1388,8 @@ func (f *Field) autoScroll() {
 			} else if top+f.lineHeightAt(top) >= rect.Bottom() {
 				f.scrollOffset.Y = 0
 				top = f.FromSelectionIndex(f.selectionEnd).Y
-				f.scrollOffset.Y = rect.Bottom() - (top + f.lineHeightAt(top))
+				// A line taller than rect keeps its top in view, as the next call would otherwise scroll back to it.
+				f.scrollOffset.Y = max(rect.Bottom()-(top+f.lineHeightAt(top)), rect.Y-top)
 			}
 		} else {
 			top := f.FromSelectionIndex(f.selectionStart).Y
@@ -1284,30 +1399,45 @@ func (f *Field) autoScroll() {
 			} else if top+f.lineHeightAt(top) >= rect.Bottom() {
 				f.scrollOffset.Y = 0
 				top = f.FromSelectionIndex(f.selectionStart).Y
-				f.scrollOffset.Y = rect.Bottom() - (top + f.lineHeightAt(top))
+				f.scrollOffset.Y = max(rect.Bottom()-(top+f.lineHeightAt(top)), rect.Y-top)
 			}
 		}
-		save := f.scrollOffset.Y
-		f.scrollOffset.Y = 0
-		top := f.FromSelectionIndex(len(f.runes)).Y
-		minimum := rect.Bottom() - (top + f.lineHeightAt(top))
-		if minimum > 0 {
-			minimum = 0
-		}
-		top = f.FromSelectionIndex(0).Y
-		maximum := rect.Y - (top + f.lineHeightAt(top))
-		if maximum < 0 {
-			maximum = 0
-		}
-		if save < minimum {
-			save = minimum
-		} else if save > maximum {
-			save = maximum
-		}
-		f.scrollOffset.Y = save
 	}
+	// Revealing the selection laid the lines out for rect, if either axis has room to scroll in.
+	f.clampScrollOffset(rect)
 	if original != f.scrollOffset {
 		f.MarkForRedraw()
+	}
+}
+
+// clampScrollOffset limits the scroll offset to what revealing the far ends of the text needs, so no blank space is
+// left past an end of the text while text is hidden past the other, and text that fits is not scrolled. Horizontally,
+// the caret's 1 px of room inside either side counts as part of the text rect's edge. Vertically, only a field that
+// accepts line feeds is clamped, as only such a field is scrolled vertically. It works from the lines as last laid
+// out, which must be for rect, the text rect.
+func (f *Field) clampScrollOffset(rect geom.Rect) {
+	// An empty line's position, which every line's extent covers, starts the extents, and a line's width counts its
+	// trailing spaces, as the caret's position does.
+	minLeft := f.textLeftForWidth(0, rect)
+	maxRight := minLeft
+	lineHeight := f.Font.LineHeight()
+	bottom := rect.Y
+	for _, line := range f.lines {
+		left := f.textLeft(line, rect)
+		minLeft = min(minLeft, left)
+		maxRight = max(maxRight, left+line.Width())
+		bottom += max(line.Height(), lineHeight)
+	}
+	if rect.Width > 0 {
+		leftEdge := rect.X + 1
+		rightEdge := max(rect.Right()-1, leftEdge)
+		f.scrollOffset.X = min(max(f.scrollOffset.X, min(rightEdge-maxRight, 0)), max(leftEdge-minLeft, 0))
+	}
+	if f.multiLine && rect.Height > 0 {
+		if len(f.lines) == 0 {
+			bottom += lineHeight // An empty field still has the one line its caret sits on.
+		}
+		f.scrollOffset.Y = min(max(f.scrollOffset.Y, min(rect.Bottom()-bottom, 0)), 0)
 	}
 }
 
@@ -1328,22 +1458,33 @@ func (f *Field) textLeftForWidth(width float32, bounds geom.Rect) float32 {
 	return left
 }
 
-// ToSelectionIndex returns the rune index for the coordinates.
+// ToSelectionIndex returns the rune index for the coordinates. A point in the line number gutter maps to the start of
+// the row beside it.
 func (f *Field) ToSelectionIndex(where geom.Point) int {
+	if f.showLineNumbers && where.X < f.textRect().X {
+		_, start := f.lineIndexForY(where.Y)
+		return start
+	}
+	return f.runeIndexAt(where)
+}
+
+// runeIndexAt returns the rune index for the coordinates, taking a point in the line number gutter to the text scrolled
+// behind it.
+func (f *Field) runeIndexAt(where geom.Point) int {
 	if len(f.runes) == 0 {
 		return 0
 	}
 	f.prepareLinesForCurrentWidth()
 	lineIndex, start := f.lineIndexForY(where.Y)
 	line := f.lines[lineIndex]
-	return start + line.RuneIndexForPosition(where.X-(f.textLeft(line, f.ContentRect(false))+f.scrollOffset.X))
+	return start + line.RuneIndexForPosition(where.X-(f.textLeft(line, f.textRect())+f.scrollOffset.X))
 }
 
 // FromSelectionIndex returns a location in local coordinates for the specified rune index.
 func (f *Field) FromSelectionIndex(index int) geom.Point {
 	f.prepareLinesForCurrentWidth()
 	index = max(min(index, len(f.runes)), 0)
-	rect := f.ContentRect(false)
+	rect := f.textRect()
 	y := rect.Y + f.scrollOffset.Y
 	start := 0
 	var lastHeight float32
@@ -1387,12 +1528,9 @@ func (f *Field) isWordPart(index int) bool {
 	return unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_'
 }
 
+// findNextLineBreak returns the end of the row of a multi-line field holding pos. For a row that wrapping ends, that is
+// before its last rune, as the position after it starts the next row.
 func (f *Field) findNextLineBreak(pos int) int {
-	if pos < 0 {
-		pos = 0
-	} else {
-		pos++
-	}
 	index, start := f.lineIndexForPos(pos)
 	if index >= len(f.lines) {
 		return len(f.runes)
@@ -1425,7 +1563,7 @@ func (f *Field) lineIndexForPos(pos int) (index, startPos int) {
 }
 
 func (f *Field) lineIndexForY(y float32) (index, startPos int) {
-	y -= f.ContentRect(false).Y
+	y -= f.textRect().Y
 	if y < f.scrollOffset.Y {
 		return 0, 0
 	}
@@ -1464,12 +1602,16 @@ func (f *Field) GetFieldState() *FieldState {
 // callback.
 func (f *Field) ApplyFieldState(state *FieldState) {
 	runes := f.sanitize([]rune(state.Text))
-	if !slices.Equal(runes, f.runes) {
+	changed := !slices.Equal(runes, f.runes)
+	if changed {
 		f.runes = runes
-		f.linesBuiltFor = -1
+		f.runesChanged()
 		f.MarkForRedraw()
 	}
 	f.setSelection(state.SelectionStart, state.SelectionEnd, state.SelectionAnchor)
+	if changed {
+		f.autoScroll() // The selection may not have moved, so scroll for the text that did.
+	}
 }
 
 // ProvideAccessibility describes the field to assistive technologies. A field that accepts line feeds is a text area
@@ -1552,7 +1694,7 @@ func (f *Field) axCaret() int {
 // rune — which is what makes it affordable to describe every field in a window on every snapshot rather than only the
 // one the person is working in. The cached Advances are handed out as they are and must never be modified.
 func (f *Field) axTextLines() []accessibility.Line {
-	rect := f.ContentRect(false)
+	rect := f.textRect()
 	f.prepareLinesForCurrentWidth()
 	if f.axLineCache == nil {
 		f.axLineCache = f.axBuildLineCache()
@@ -1621,19 +1763,21 @@ func (f *Field) axScrollRangeIntoView(start, end int) {
 // returns where it is once the field has scrolled.
 //
 // A field that scrolls its own content has to be scrolled first: nothing outside it can reveal what the field itself is
-// holding out of sight. The edge arithmetic autoScroll uses, shifted rather than assigned and without its clamp, puts
-// the rectangle within the content rect — horizontally always, vertically only for a field that accepts line feeds —
-// and the rectangle is shifted along with the content so that whatever the field could not reveal by itself is then
-// asked of the ancestors that can scroll.
+// holding out of sight. The edge arithmetic autoScroll uses, shifted rather than assigned, and then its clamp put the
+// rectangle within the text rect — horizontally always, vertically only for a field that accepts line feeds — and the
+// rectangle is shifted along with the content so that whatever the field could not reveal by itself is then asked of
+// the ancestors that can scroll.
 func (f *Field) axScrollRectIntoView(rect geom.Rect) geom.Rect {
 	if f.AutoScroll {
-		content := f.ContentRect(false)
+		content := f.textRect()
 		original := f.scrollOffset
 		if content.Width > 0 {
-			if rect.X < content.X {
-				f.scrollOffset.X += content.X - rect.X
-			} else if rect.Right() > content.Right() {
-				f.scrollOffset.X -= min(rect.Right()-content.Right(), rect.X-content.X)
+			leftEdge := content.X + 1
+			rightEdge := max(content.Right()-1, leftEdge)
+			if rect.X < leftEdge {
+				f.scrollOffset.X += leftEdge - rect.X
+			} else if rect.Right() > rightEdge {
+				f.scrollOffset.X -= min(rect.Right()-rightEdge, rect.X-leftEdge)
 			}
 		}
 		if f.multiLine && content.Height > 0 {
@@ -1643,6 +1787,8 @@ func (f *Field) axScrollRectIntoView(rect geom.Rect) geom.Rect {
 				f.scrollOffset.Y -= min(rect.Bottom()-content.Bottom(), rect.Y-content.Y)
 			}
 		}
+		f.prepareLinesForCurrentWidth()
+		f.clampScrollOffset(content)
 		if original != f.scrollOffset {
 			f.MarkForRedraw()
 			rect.Point = rect.Point.Add(f.scrollOffset.Sub(original))

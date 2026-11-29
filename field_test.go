@@ -111,7 +111,8 @@ func TestFieldDeleteSelectedRange(t *testing.T) {
 }
 
 // TestFieldSanitizeStripsControlChars verifies that a single-line field drops newlines but keeps tabs and printable
-// characters, and that a multi-line field keeps newlines.
+// characters, and that a multi-line field keeps newlines, whether the text is set or would be pasted, and that asking
+// what a paste would give leaves the runes passed in unchanged.
 func TestFieldSanitizeStripsControlChars(t *testing.T) {
 	for _, one := range []struct {
 		newField func() *unison.Field
@@ -125,6 +126,9 @@ func TestFieldSanitizeStripsControlChars(t *testing.T) {
 		t.Run(one.name, func(t *testing.T) {
 			c := check.New(t)
 			f := one.newField()
+			input := []rune(one.text)
+			c.Equal(one.want, string(f.RunesIfPasted(input)))
+			c.Equal(one.text, string(input), "the runes passed in should be left unchanged")
 			f.SetText(one.text)
 			c.Equal(one.want, f.Text())
 		})
@@ -154,15 +158,47 @@ func TestMultiLineFieldEndKeyOnEmptyField(t *testing.T) {
 	c.Equal(0, end)
 }
 
+// TestMultiLineFieldEndKeyMovesToEndOfLine verifies that End moves the caret to the end of its row, whether a line feed
+// or wrapping ends it, and stays there when pressed again, and that Shift+End extends the selection to it.
 func TestMultiLineFieldEndKeyMovesToEndOfLine(t *testing.T) {
-	c := check.New(t)
-	f := unison.NewMultiLineField()
-	f.SetText("first\nsecond")
-	f.SetSelectionToStart()
-	c.True(f.DefaultKeyDown(unison.KeyEnd, 0, false))
-	start, end := f.Selection()
-	c.Equal(5, start)
-	c.Equal(5, end)
+	for _, one := range []struct {
+		name string
+		text string
+		// wrapAt is the fraction of the text's width the field has room for, or 0 for room to spare.
+		wrapAt float32
+		end    int
+	}{
+		{name: "line ended by a line feed", text: "first\nsecond", end: 5},
+		// The row holds "aaaa ", and its end is before the space, as the next row starts after it.
+		{name: "row ended by wrapping", text: "aaaa bbbb", wrapAt: 0.7, end: 4},
+	} {
+		t.Run(one.name, func(t *testing.T) {
+			c := check.New(t)
+			f := unison.NewMultiLineField()
+			f.SetText(one.text)
+			if one.wrapAt != 0 {
+				width := unison.NewText(one.text, &unison.TextDecoration{Font: f.Font}).Width()*one.wrapAt + 2
+				f.SetFrameRect(geom.NewRect(0, 0, width+f.Border().Insets().Width(), 100))
+			}
+			f.SetSelectionToStart()
+			c.True(f.DefaultKeyDown(unison.KeyEnd, 0, false))
+			start, end := f.Selection()
+			c.Equal(one.end, start)
+			c.Equal(one.end, end)
+
+			c.True(f.DefaultKeyDown(unison.KeyEnd, 0, false))
+			start, end = f.Selection()
+			c.Equal(one.end, start, "End at the end of the row stays put")
+			c.Equal(one.end, end)
+
+			f.SetSelectionToStart()
+			c.True(f.DefaultKeyDown(unison.KeyEnd, mod.Shift, false))
+			c.True(f.DefaultKeyDown(unison.KeyEnd, mod.Shift, false))
+			start, end = f.Selection()
+			c.Equal(0, start)
+			c.Equal(one.end, end, "Shift+End extends the selection to the end of the row and no further")
+		})
+	}
 }
 
 // TestMultiLineFieldHomeKeyMovesToLineStart verifies that Home moves the caret to the start of its line and stays there
@@ -228,6 +264,38 @@ func TestFieldModifiedCallbackFiresOnEdit(t *testing.T) {
 	f.SetSelectionToEnd()
 	f.Delete()
 	c.Equal(2, calls)
+}
+
+// TestFieldShowsArrowCursorOverLineNumbers verifies that a field that numbers its lines shows the text cursor over its
+// text and the arrow cursor over the numbers.
+func TestFieldShowsArrowCursorOverLineNumbers(t *testing.T) {
+	c := check.New(t)
+	var field *unison.Field
+	screen := startHeadless(t, unison.HeadlessConfig{Width: 400, Height: 300},
+		unison.StartupFinishedCallback(func() {
+			field = unison.NewMultiLineField()
+			field.SetText("one\ntwo")
+			field.SetShowLineNumbers(true)
+			newHeadlessWindow(t, "line numbers", geom.NewRect(20, 20, 300, 200), field)
+		}))
+	c.NotNil(field)
+
+	// The built-in cursors and the field belong to the UI thread, so they are read there.
+	var text, arrow *unison.Cursor
+	var caret geom.Point
+	c.True(screen.Do(func() {
+		text = unison.TextCursor()
+		arrow = unison.ArrowCursor()
+		caret = field.FromSelectionIndex(1).Sub(field.ContentRect(false).Point)
+	}))
+	c.True(caret.X > 1, "the text should start to the right of the gutter")
+
+	screen.MouseMove(screen.PanelPoint(field, geom.NewPoint(caret.X, caret.Y+1)), 0)
+	c.True(screen.Cursor() == text, "the text should show the text cursor")
+
+	screen.MouseMove(screen.PanelPoint(field, geom.NewPoint(1, caret.Y+1)), 0)
+	c.True(screen.Cursor() == arrow, "the line numbers should show the arrow cursor")
+	c.Equal(0, len(screen.Errors()), "nothing should have panicked: %v", screen.Errors())
 }
 
 // These tests ask the text controls what they tell an assistive technology about their content, caret and layout, and

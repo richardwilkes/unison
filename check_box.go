@@ -78,7 +78,7 @@ func (c *CheckBox) drawCheck(canvas *Canvas, rect geom.Rect, thickness float32, 
 	paint := fg.Paint(canvas, rect, paintstyle.Stroke)
 	paint.SetStrokeWidth(2)
 	if !c.Enabled() {
-		paint.SetColorFilter(Grayscale30Filter())
+		paint.addColorFilter(Grayscale30Filter())
 	}
 	if c.State == check.On {
 		path := NewPath()

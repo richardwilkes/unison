@@ -167,7 +167,7 @@ func (p *PopupMenu[T]) DefaultDraw(canvas *Canvas, _ geom.Rect) {
 	path.Close()
 	paint := p.OnBackgroundInk.Paint(canvas, rect, paintstyle.Fill)
 	if !p.Enabled() {
-		paint.SetColorFilter(Grayscale30Filter())
+		paint.addColorFilter(Grayscale30Filter())
 	}
 	canvas.DrawPath(path, paint)
 }
