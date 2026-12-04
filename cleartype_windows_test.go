@@ -10,6 +10,7 @@
 package unison
 
 import (
+	"os"
 	"strings"
 	"testing"
 
@@ -80,6 +81,9 @@ func TestW32ReadClearType(t *testing.T) {
 	c.True(settings.contrast >= 0)
 	wantGamma, wantContrast := w32TextGamma(settings.gamma, settings.contrast)
 	want := font.NewTextGamma(wantGamma, wantContrast, 1)
+	if _, _, ok := parseTextGamma(os.Getenv(TextGammaEnvKey)); ok {
+		t.Skip(TextGammaEnvKey + " has replaced the platform's default")
+	}
 	gamma, contrast := TextGamma()
 	c.Equal(want.Gamma(), gamma)
 	c.Equal(want.Contrast(), contrast)

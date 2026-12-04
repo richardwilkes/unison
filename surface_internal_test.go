@@ -38,6 +38,40 @@ func TestCPUOnlySurfaceSkipsGL(t *testing.T) {
 	c.False(cpuRenderingActive, "the process should not have fallen back to CPU rendering")
 }
 
+// TestTextPixelGeometryEnv verifies that TextPixelGeometryEnvKey takes Qt's four values, NONE and nothing else, and
+// that what it asks for replaces what the operating system reports but not what SetTextPixelGeometry was given.
+func TestTextPixelGeometryEnv(t *testing.T) {
+	c := check.New(t)
+	ResetTextPixelGeometry()
+	defer ResetTextPixelGeometry()
+	for _, test := range []struct {
+		value string
+		want  PixelGeometry
+	}{
+		{value: "RGB", want: PixelGeometryRGBH},
+		{value: "BGR", want: PixelGeometryBGRH},
+		{value: "VRGB", want: PixelGeometryRGBV},
+		{value: "VBGR", want: PixelGeometryBGRV},
+		{value: "NONE", want: PixelGeometryUnknown},
+	} {
+		t.Setenv(TextPixelGeometryEnvKey, test.value)
+		geometry, ok := textPixelGeometryOverride(false)
+		c.Equal(test.want, geometry, test.value)
+		c.True(ok, test.value)
+		c.Equal(test.want, TextPixelGeometry(), test.value)
+		_, ok = textPixelGeometryOverride(true)
+		c.False(ok, "a headless session consulted %q", test.value)
+	}
+	for _, value := range []string{"", "Rgb", "None", " RGB", "HRGB"} {
+		t.Setenv(TextPixelGeometryEnvKey, value)
+		_, ok := textPixelGeometryFromEnv()
+		c.False(ok, "%q", value)
+	}
+	t.Setenv(TextPixelGeometryEnvKey, "RGB")
+	SetTextPixelGeometry(PixelGeometryBGRV)
+	c.Equal(PixelGeometryBGRV, TextPixelGeometry())
+}
+
 // TestSurfacePropsRebuildSurface verifies that a surface is created with the props it is given and is created again
 // when they change, as it is for a new size, while the same props keep it.
 func TestSurfacePropsRebuildSurface(t *testing.T) {
@@ -64,9 +98,12 @@ func TestSurfacePropsRebuildSurface(t *testing.T) {
 }
 
 // TestWindowSurfaceProps verifies that a window's surface is created with the session's subpixel layout and
-// correction, and that SetTextGamma and SetTextPixelGeometry, and their undoing, reach a window that has already drawn.
+// correction, which the environment does not replace in a headless session, and that SetTextGamma and
+// SetTextPixelGeometry, and their undoing, reach a window that has already drawn.
 func TestWindowSurfaceProps(t *testing.T) {
 	c := check.New(t)
+	t.Setenv(TextGammaEnvKey, "2.2,1")
+	t.Setenv(TextPixelGeometryEnvKey, "VBGR")
 	defer func() {
 		textGammaOverride.Store(nil)
 		textPixelGeometry.Store(0)

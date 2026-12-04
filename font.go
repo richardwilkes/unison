@@ -188,7 +188,7 @@ func (f *fontImpl) Descriptor() FontDescriptor {
 }
 
 func init() {
-	currentTextFitting.Store(nativeTextFitting())
+	currentTextFitting.Store(defaultTextFitting())
 
 	const fontDir = "resources/fonts"
 	entries, err := fontFS.ReadDir(fontDir)

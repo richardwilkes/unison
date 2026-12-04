@@ -10,11 +10,21 @@
 package unison
 
 import (
+	"os"
+	"strings"
 	"sync/atomic"
 
 	"github.com/richardwilkes/canvas/font"
 	"github.com/richardwilkes/unison/enums/hinting"
 )
+
+// TextHintingEnvKey names the environment variable that replaces the platform's way of hinting text: "none" draws
+// glyphs from their outlines as designed, as on macOS; "classic" fits them to the pixel grid with the font's own
+// instructions as FreeType runs them, as on Linux; and "cleartype" does so as DirectWrite runs them for ClearType, as on
+// Windows. Glyphs are spaced as designed with each of them. Case is ignored, as is any other value. It only changes the
+// default: SetTextHinting still has the last word. It is read as the application starts, and a headless session ignores
+// it.
+const TextHintingEnvKey = "UNISON_FONT_HINTING"
 
 // textFitting is how glyphs are fitted to the pixel grid.
 type textFitting struct {
@@ -24,17 +34,16 @@ type textFitting struct {
 	wholePixels bool
 }
 
-// currentTextFitting is how every Font fits its glyphs unless SetTextHinting has been called. It imitates the platform's
-// own text (nativeTextFitting) and is set as the package initializes, then once more on Linux when startup has asked the
-// desktop for its settings. A headless session replaces it with unhintedText, so that text has the same size on every
-// host.
+// currentTextFitting is how every Font fits its glyphs unless SetTextHinting has been called. It is defaultTextFitting,
+// set as the package initializes, then once more on Linux when startup has asked the desktop for its settings. A
+// headless session replaces it with unhintedText, so that text has the same size on every host.
 var currentTextFitting atomic.Pointer[textFitting]
 
 // textHintingOverride holds what SetTextHinting asked for, or nil when it has not been called.
 var textHintingOverride atomic.Pointer[textFitting]
 
-// SetTextHinting overrides how glyphs are fitted to the pixel grid. The default is the way the platform's own text is, or
-// not at all in a headless session.
+// SetTextHinting overrides how glyphs are fitted to the pixel grid. The default, unless TextHintingEnvKey gives another,
+// is the way the platform's own text is, or not at all in a headless session.
 //
 // Glyphs are spaced as designed with every value, as they are by default other than on an unscaled Linux desktop set to
 // medium or full hinting, which spaces them by whole pixels. There, this changes the width of text, but not of a Text
@@ -53,8 +62,8 @@ func ResetTextHinting() {
 	textSettingsChanged()
 }
 
-// TextHinting returns how glyphs are fitted to the pixel grid: SetTextHinting's way or, failing that, the platform's.
-// On Linux, the desktop's settings are not known until Start has connected to the display.
+// TextHinting returns how glyphs are fitted to the pixel grid: SetTextHinting's way, TextHintingEnvKey's or, failing
+// both, the platform's. On Linux, the desktop's settings are not known until Start has connected to the display.
 func TextHinting() hinting.Enum {
 	fitting := activeTextFitting()
 	switch {
@@ -73,6 +82,26 @@ func activeTextFitting() *textFitting {
 		return fitting
 	}
 	return currentTextFitting.Load()
+}
+
+// defaultTextFitting imitates the platform's own text (nativeTextFitting), unless TextHintingEnvKey asks for something
+// else.
+func defaultTextFitting() *textFitting {
+	if fitting := textFittingFromEnv(os.Getenv(TextHintingEnvKey)); fitting != nil {
+		return fitting
+	}
+	return nativeTextFitting()
+}
+
+// textFittingFromEnv returns the fitting a value of TextHintingEnvKey asks for, or nil if it asks for none.
+func textFittingFromEnv(value string) *textFitting {
+	value = strings.TrimSpace(value)
+	for _, one := range hinting.All {
+		if strings.EqualFold(one.Key(), value) {
+			return hintedText(one)
+		}
+	}
+	return nil
 }
 
 // hintedText hints glyphs the given way and spaces them as designed.

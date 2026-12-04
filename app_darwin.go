@@ -139,8 +139,8 @@ func nativeIsDarkModeEnabled() bool {
 }
 
 // nativeDefaultTextGamma is the font stack's own default, the sRGB curve with a contrast of 0.5. It only comes into
-// play where subpixel text is asked for through SetTextPixelGeometry: text is otherwise anti-aliased in grayscale on
-// macOS, which the correction does not apply to.
+// play where subpixel text is asked for through SetTextPixelGeometry or TextPixelGeometryEnvKey: text is otherwise
+// anti-aliased in grayscale on macOS, which the correction does not apply to.
 func nativeDefaultTextGamma() (gamma, contrast float32) {
 	return 0, 0.5
 }

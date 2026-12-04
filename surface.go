@@ -10,6 +10,7 @@
 package unison
 
 import (
+	"os"
 	"sync/atomic"
 
 	"github.com/richardwilkes/canvas/canvas"
@@ -38,6 +39,13 @@ const (
 	PixelGeometryBGRV    = canvassurface.PixelGeometryBGRV
 )
 
+// TextPixelGeometryEnvKey names the environment variable that replaces the subpixel layout the operating system
+// reports. It takes the values Qt uses for the same purpose, RGB, BGR, VRGB and VBGR, and also NONE, which turns
+// subpixel text off, leaving it anti-aliased in grayscale. The values are case-sensitive, and anything else is ignored.
+// It only changes the default: SetTextPixelGeometry still has the last word. It is read whenever a window sets up its
+// surface for text, so it replaces the layout of every display. A headless session does not consult it.
+const TextPixelGeometryEnvKey = "UNISON_SUBPIXEL_AA_TYPE"
+
 // textPixelGeometry holds what SetTextPixelGeometry was given, offset by one so that the zero value means it has not
 // been called and the display is still to be asked.
 var textPixelGeometry atomic.Int32
@@ -47,9 +55,10 @@ var textPixelGeometry atomic.Int32
 // surface props again once the count has moved on from the one it resolved them at.
 var textSettingsGeneration atomic.Uint64
 
-// TextPixelGeometry returns the subpixel layout text is rendered for by default. Unless SetTextPixelGeometry has
-// said otherwise, that is whatever the platform's own text is set up for, so an application neither fringes text on a
-// display its user has told the system is BGR nor sharpens it where the system has been told not to:
+// TextPixelGeometry returns the subpixel layout text is rendered for by default. Unless SetTextPixelGeometry or,
+// failing that, TextPixelGeometryEnvKey has said otherwise, that is whatever the platform's own text is set up for, so
+// an application neither fringes text on a display its user has told the system is BGR nor sharpens it where the
+// system has been told not to:
 //
 //   - Windows: the ClearType setting of the primary display. Horizontal RGB or BGR as the ClearType tuner left it, and
 //     PixelGeometryUnknown when font smoothing is off or set to standard (grayscale) smoothing, or when the display is
@@ -63,23 +72,47 @@ var textSettingsGeneration atomic.Uint64
 //
 // PixelGeometryUnknown means glyphs are anti-aliased in grayscale.
 func TextPixelGeometry() PixelGeometry {
-	if geometry, ok := textPixelGeometryOverride(); ok {
+	if geometry, ok := textPixelGeometryOverride(activeHeadless() != nil); ok {
 		return geometry
 	}
 	geometry, _ := apiTextPixelGeometry()
 	return geometry
 }
 
-// textPixelGeometryOverride returns the subpixel layout SetTextPixelGeometry asks for, if it has been called.
-func textPixelGeometryOverride() (geometry PixelGeometry, ok bool) {
+// textPixelGeometryOverride returns the subpixel layout SetTextPixelGeometry or, failing that, TextPixelGeometryEnvKey
+// asks for, if either does. A headless session stands in for the display, so what the environment says about the real
+// one is not consulted for it.
+func textPixelGeometryOverride(headless bool) (geometry PixelGeometry, ok bool) {
 	if v := textPixelGeometry.Load(); v != 0 {
 		return PixelGeometry(v - 1), true
 	}
-	return PixelGeometryUnknown, false
+	if headless {
+		return PixelGeometryUnknown, false
+	}
+	return textPixelGeometryFromEnv()
+}
+
+// textPixelGeometryFromEnv returns the subpixel layout TextPixelGeometryEnvKey asks for, if it asks for one.
+func textPixelGeometryFromEnv() (geometry PixelGeometry, ok bool) {
+	switch os.Getenv(TextPixelGeometryEnvKey) {
+	case "RGB":
+		return PixelGeometryRGBH, true
+	case "BGR":
+		return PixelGeometryBGRH, true
+	case "VRGB":
+		return PixelGeometryRGBV, true
+	case "VBGR":
+		return PixelGeometryBGRV, true
+	case "NONE":
+		return PixelGeometryUnknown, true
+	default:
+		return PixelGeometryUnknown, false
+	}
 }
 
 // SetTextPixelGeometry overrides the subpixel layout text is rendered for on every display, for a panel the operating
-// system describes wrongly or not at all. PixelGeometryUnknown disables subpixel text altogether.
+// system describes wrongly or not at all. PixelGeometryUnknown disables subpixel text altogether. It takes precedence
+// over TextPixelGeometryEnvKey.
 //
 // Each window redraws with the new layout. Call this on the UI thread, or before Start.
 func SetTextPixelGeometry(geometry PixelGeometry) {
@@ -131,14 +164,15 @@ func (w *Window) surfaceProps() canvassurface.Props {
 // coverage of its three stripes, which would leave colored fringes over whatever is behind the window.
 func (w *Window) resolveSurfaceProps() (props canvassurface.Props, final bool) {
 	geometry, gamma, contrast, final := w.apiTextSettings()
-	if override, ok := textPixelGeometryOverride(); ok {
+	headless := w.wnd.hw != nil
+	if override, ok := textPixelGeometryOverride(headless); ok {
 		geometry = override
 		final = true
 	}
 	if w.transparent {
 		geometry = PixelGeometryUnknown
 	}
-	gamma, contrast = resolveTextGamma(gamma, contrast)
+	gamma, contrast = resolveTextGamma(gamma, contrast, headless)
 	return canvassurface.Props{
 		PixelGeometry: geometry,
 		TextGamma:     font.NewTextGamma(gamma, contrast, 1),

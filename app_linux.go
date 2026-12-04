@@ -54,7 +54,7 @@ func nativeLateInit() {
 	// The portal is the modern cross-desktop standard; XSETTINGS covers desktops that do not implement it.
 	x11Conn.InitXSettings()
 	linuxRecomputeTextPixelGeometry()
-	currentTextFitting.Store(nativeTextFitting())
+	currentTextFitting.Store(defaultTextFitting())
 	if value, ok := x11.ReadColorScheme(); ok {
 		linuxPortalValue.Store(value)
 		linuxPortalHasValue.Store(true)

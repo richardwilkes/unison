@@ -10,6 +10,7 @@
 package unison
 
 import (
+	"os"
 	"sync"
 	"testing"
 
@@ -121,6 +122,9 @@ func TestLinuxTextFitting(t *testing.T) {
 // TestLinuxTextGammaDefault verifies the platform's default, which the application gets without having to ask for it
 // (outside a headless session, which pins its own): text is drawn uncorrected, as the rest of the desktop draws it.
 func TestLinuxTextGammaDefault(t *testing.T) {
+	if _, _, ok := parseTextGamma(os.Getenv(TextGammaEnvKey)); ok {
+		t.Skip(TextGammaEnvKey + " has replaced the platform's default")
+	}
 	if gamma, contrast := TextGamma(); gamma != 1 || contrast != 0 {
 		t.Errorf("expected a default gamma of 1 and no contrast, got %v and %v", gamma, contrast)
 	}
