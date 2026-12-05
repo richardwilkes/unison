@@ -31,6 +31,9 @@ var (
 	linuxDarkModeEnabled    atomic.Bool
 	linuxPortalHasValue     atomic.Bool
 	linuxPortalValue        atomic.Uint32 // 0 = no preference, 1 = prefer dark, 2 = prefer light
+	// linuxTextPixelGeometry is the subpixel layout the desktop asked for, offset by one so that the zero value means
+	// the desktop has not been asked yet.
+	linuxTextPixelGeometry atomic.Int32
 )
 
 func nativeBeginStartup() error {
@@ -49,6 +52,7 @@ func nativeLateInit() {
 	//   2. XSETTINGS, the GTK theme published over X11 (Cinnamon, MATE, XFCE, Budgie, GNOME on X11, ...).
 	// The portal is the modern cross-desktop standard; XSETTINGS covers desktops that do not implement it.
 	x11Conn.InitXSettings()
+	linuxRecomputeTextPixelGeometry()
 	if value, ok := x11.ReadColorScheme(); ok {
 		linuxPortalValue.Store(value)
 		linuxPortalHasValue.Store(true)
@@ -100,9 +104,20 @@ func linuxRecomputeDarkMode() bool {
 
 // linuxXSettingsChanged is invoked from the X11 event loop when the XSETTINGS manager's property changes.
 func linuxXSettingsChanged() {
-	if x11Conn.RefreshXSettings() && linuxRecomputeDarkMode() {
+	themeChanged := x11Conn.RefreshXSettings() && linuxRecomputeDarkMode()
+	if linuxRecomputeTextPixelGeometry() {
+		textSettingsChanged()
+	}
+	if themeChanged {
 		ThemeChanged()
 	}
+}
+
+// linuxRecomputeTextPixelGeometry reads the subpixel layout the desktop asks text to be drawn for again and reports
+// whether it has changed.
+func linuxRecomputeTextPixelGeometry() bool {
+	geometry := int32(linuxPixelGeometryFromRGBA(x11Conn.XSettingsRGBA(), x11Conn.XResourceRGBA())) + 1
+	return linuxTextPixelGeometry.Swap(geometry) != geometry
 }
 
 // nativeFilesRequestedAtLaunch returns nil, since files requested at launch arrive on the command line here.
@@ -145,6 +160,46 @@ func nativeIsColorModeTrackingPossible() bool {
 
 func nativeIsDarkModeEnabled() bool {
 	return linuxDarkModeEnabled.Load()
+}
+
+// nativeTextPixelGeometry reports the subpixel layout the desktop has configured for text. That is not known until
+// nativeLateInit has asked, which takes the connection to the X server; before then the answer is that there is none,
+// and is not final.
+func nativeTextPixelGeometry() (geometry PixelGeometry, final bool) {
+	if v := linuxTextPixelGeometry.Load(); v != 0 {
+		return PixelGeometry(v - 1), true
+	}
+	return PixelGeometryUnknown, false
+}
+
+// nativeDefaultTextGamma is no correction at all -- a gamma of 1 and no contrast -- which is what the rest of a Linux
+// desktop draws: FreeType hands its clients plain coverage and leaves gamma to them, and neither Qt nor GTK applies any
+// to ordinary text.
+func nativeDefaultTextGamma() (gamma, contrast float32) {
+	return 1, 0
+}
+
+// linuxPixelGeometryFromRGBA maps the desktop's subpixel layout settings to a PixelGeometry. Each is one of "rgb",
+// "bgr", "vrgb", "vbgr" and "none", or empty when not set. XSETTINGS is what GTK-based desktops publish and keep up to
+// date, so it wins over the X resource, which KDE writes and which is otherwise whatever ~/.Xresources was loaded with
+// at login. With neither there is no layout to render for and text stays grayscale, as it does in Qt and GTK
+// applications on a desktop that has configured nothing: guessing RGB would fringe on every panel that is not.
+func linuxPixelGeometryFromRGBA(xsettings, xresource string) PixelGeometry {
+	for _, rgba := range []string{xsettings, xresource} {
+		switch rgba {
+		case "rgb":
+			return PixelGeometryRGBH
+		case "bgr":
+			return PixelGeometryBGRH
+		case "vrgb":
+			return PixelGeometryRGBV
+		case "vbgr":
+			return PixelGeometryBGRV
+		case "none":
+			return PixelGeometryUnknown
+		}
+	}
+	return PixelGeometryUnknown
 }
 
 func nativeDoubleClickInterval() time.Duration {

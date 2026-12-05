@@ -213,6 +213,10 @@ func RegisterFont(data []byte) (FontFaceDescriptor, error) {
 	if f == nil {
 		return ffd, errs.New("unable to load font")
 	}
+	f.face.CountGlyphs() // loads the font, which is when some kinds of damage first show
+	if err := f.face.LoadError(); err != nil {
+		return ffd, errs.NewWithCause("unable to load font", err)
+	}
 	w, sp, sl := f.Style()
 	ffd.Family = f.Family()
 	ffd.Weight = w

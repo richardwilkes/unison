@@ -484,6 +484,13 @@ func (w *Window) nativeBackingScale() geom.Point {
 	return geom.NewPoint(scale, scale)
 }
 
+// nativeTextSettings are the same for every window, as the desktop publishes one subpixel layout for all its screens.
+func (w *Window) nativeTextSettings() (geometry PixelGeometry, gamma, contrast float32, final bool) {
+	geometry, final = nativeTextPixelGeometry()
+	gamma, contrast = nativeDefaultTextGamma()
+	return geometry, gamma, contrast, final
+}
+
 func (w *Window) nativeMinimize() {
 	if w.minimized {
 		x11Conn.DeiconifyWindow(w.wnd.id)
@@ -1549,6 +1556,9 @@ func x11ProcessEvent(e x11.Event) {
 	// arrives on the root window, so it too must be handled before the per-window dispatch.
 	if cme, ok := e.(*x11.ClientMessageEvent); ok {
 		if handled, changed := x11Conn.XSettingsHandleManagerMessage(cme); handled {
+			if linuxRecomputeTextPixelGeometry() {
+				textSettingsChanged()
+			}
 			if changed && linuxRecomputeDarkMode() {
 				ThemeChanged()
 			}

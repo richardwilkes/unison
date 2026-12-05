@@ -476,6 +476,40 @@ func TestNewImageFromDrawingStaysOnCPU(t *testing.T) {
 	c.Equal(color.NRGBA{R: 255, A: 255}, nrgba.NRGBAAt(w-1, h-1), "the cleared background should survive the readback")
 }
 
+// TestNewImageFromDrawingTextIsGrayscale verifies that text drawn into an image is anti-aliased in grayscale even where
+// the display takes LCD subpixel text, which an image, drawn later at any position and scale, cannot use.
+func TestNewImageFromDrawingTextIsGrayscale(t *testing.T) {
+	c := check.New(t)
+	SetTextPixelGeometry(PixelGeometryRGBH)
+	defer ResetTextPixelGeometry()
+	const w, h = 60, 24
+	text := NewText("Hello", &TextDecoration{Font: LabelFont, OnBackgroundInk: Black})
+	// The surface is checked as well as the pixels, since text that happened to need no color would pass the latter.
+	geometry := PixelGeometryRGBH
+	img, err := NewImageFromDrawing(w, h, 72, func(cv *Canvas) {
+		geometry = cv.surface.raster.Props().PixelGeometry
+		cv.Clear(White)
+		text.Draw(cv, geom.NewPoint(2, 2+text.Baseline()))
+	})
+	c.NoError(err)
+	c.Equal(PixelGeometryUnknown, geometry, "an image's surface should have no subpixel layout")
+	defer img.Dispose()
+	nrgba, err := img.ToNRGBA()
+	c.NoError(err)
+	inked, colored := 0, 0
+	for i := 0; i < len(nrgba.Pix); i += 4 {
+		r, g, b := nrgba.Pix[i], nrgba.Pix[i+1], nrgba.Pix[i+2]
+		if r != 255 || g != 255 || b != 255 {
+			inked++
+		}
+		if r != g || g != b {
+			colored++
+		}
+	}
+	c.True(inked > 0, "nothing was drawn")
+	c.Equal(0, colored, "text in an image should be grayscale")
+}
+
 // distinctPNGForTest returns PNG-encoded data for a width x height image built from the given seed, so each test gets
 // its own cache hash and does not collide with images created by other tests in this shared-cache package.
 func distinctPNGForTest(c check.Checker, width, height, seed int) []byte {

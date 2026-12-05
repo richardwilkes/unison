@@ -283,6 +283,12 @@ func (hw *headlessWindow) backingScale() geom.Point {
 	return geom.NewPoint(hw.hs.cfg.Scale, hw.hs.cfg.Scale)
 }
 
+// textSettings are the session's, the same for every window.
+func (hw *headlessWindow) textSettings() (geometry PixelGeometry, gamma, contrast float32, final bool) {
+	gamma, contrast = hw.hs.textGamma()
+	return hw.hs.textPixelGeometry(), gamma, contrast, true
+}
+
 func (hw *headlessWindow) minimize() {
 	if hw.w.minimized {
 		hw.restore()

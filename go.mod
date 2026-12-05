@@ -6,7 +6,7 @@ require (
 	github.com/OpenPrinting/goipp v1.2.0
 	github.com/ebitengine/purego v0.11.3
 	github.com/grandcat/zeroconf v1.0.0
-	github.com/richardwilkes/canvas v0.3.2
+	github.com/richardwilkes/canvas v0.3.3-0.20261222164120-524380549474
 	github.com/richardwilkes/toolbox/v3 v3.0.0
 	github.com/yuin/goldmark v1.8.7
 	github.com/zeebo/xxh3 v1.2.0

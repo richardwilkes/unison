@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	canvassurface "github.com/richardwilkes/canvas/surface"
 	"github.com/richardwilkes/toolbox/v3/errs"
 	"github.com/richardwilkes/toolbox/v3/geom"
 	"github.com/richardwilkes/toolbox/v3/uti"
@@ -104,6 +105,8 @@ type Window struct {
 	dragTypes            map[string]*uti.DataType
 	title                string
 	titleIcons           []*Image
+	lastSurfaceProps     canvassurface.Props // what surfaceProps last resolved, valid while surfacePropsGen is current
+	surfacePropsGen      uint64
 	lastDrawDuration     time.Duration
 	tooltipSequence      int
 	modalResultCode      int
@@ -1380,7 +1383,7 @@ func (w *Window) draw() {
 			w.makeGLCtxCurrent()
 		}
 		size := w.ContentRect().Size
-		c, err := w.surface.prepareCanvas(size, scale)
+		c, err := w.surface.prepareCanvas(size, scale, w.surfaceProps())
 		if err != nil {
 			errs.Log(err, "size", size, "scale", scale)
 			return

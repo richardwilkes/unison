@@ -52,3 +52,38 @@ func TestPostEmptyEventRacesTerminate(_ *testing.T) {
 	close(stop)
 	wg.Wait()
 }
+
+// TestLinuxPixelGeometryFromRGBA verifies the mapping of the desktop's subpixel layout settings: XSETTINGS wins over
+// the X resource, "none" from either turns subpixel text off, and so does neither of them saying anything.
+func TestLinuxPixelGeometryFromRGBA(t *testing.T) {
+	for _, one := range []struct {
+		xsettings string
+		xresource string
+		expected  PixelGeometry
+	}{
+		{"", "", PixelGeometryUnknown},
+		{"rgb", "", PixelGeometryRGBH},
+		{"bgr", "", PixelGeometryBGRH},
+		{"vrgb", "", PixelGeometryRGBV},
+		{"vbgr", "", PixelGeometryBGRV},
+		{"none", "", PixelGeometryUnknown},
+		{"", "bgr", PixelGeometryBGRH},
+		{"", "none", PixelGeometryUnknown},
+		{"none", "rgb", PixelGeometryUnknown},
+		{"bgr", "rgb", PixelGeometryBGRH},
+		{"bogus", "vrgb", PixelGeometryRGBV},
+		{"bogus", "bogus", PixelGeometryUnknown},
+	} {
+		if got := linuxPixelGeometryFromRGBA(one.xsettings, one.xresource); got != one.expected {
+			t.Errorf("xsettings %q, xresource %q: expected %v, got %v", one.xsettings, one.xresource, one.expected, got)
+		}
+	}
+}
+
+// TestLinuxTextGammaDefault verifies the platform's default, which the application gets without having to ask for it
+// (outside a headless session, which pins its own): text is drawn uncorrected, as the rest of the desktop draws it.
+func TestLinuxTextGammaDefault(t *testing.T) {
+	if gamma, contrast := TextGamma(); gamma != 1 || contrast != 0 {
+		t.Errorf("expected a default gamma of 1 and no contrast, got %v and %v", gamma, contrast)
+	}
+}

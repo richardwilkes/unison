@@ -136,7 +136,9 @@ func newImageFromOwnedPixels(width, height int, pixels []byte, scale geom.Point)
 }
 
 // NewImageFromDrawing creates a new image by drawing into it. This is currently fairly inefficient, so take care to use
-// it sparingly.
+// it sparingly. Text drawn into it is anti-aliased in grayscale, whatever TextPixelGeometry says: an LCD mask is only
+// right at the position and scale it was rendered for, and an image is drawn wherever and at whatever scale its user
+// chooses, often over transparency.
 func NewImageFromDrawing(width, height, ppi int, draw func(*Canvas)) (*Image, error) {
 	return newImageFromDrawingAtScale(width, height, float32(ppi)/72, draw)
 }
@@ -146,7 +148,7 @@ func NewImageFromDrawing(width, height, ppi int, draw func(*Canvas)) (*Image, er
 // scale rather than having it quantized by passing it through the integer ppi parameter of NewImageFromDrawing.
 func newImageFromDrawingAtScale(width, height int, scale float32, draw func(*Canvas)) (*Image, error) {
 	ss := canvassurface.NewRasterN32Premul(int32(xmath.Ceil(float32(width)*scale)),
-		int32(xmath.Ceil(float32(height)*scale)), &canvassurface.Props{PixelGeometry: canvassurface.PixelGeometryRGBH})
+		int32(xmath.Ceil(float32(height)*scale)), nil)
 	if ss == nil {
 		return nil, errs.New("invalid dimensions")
 	}

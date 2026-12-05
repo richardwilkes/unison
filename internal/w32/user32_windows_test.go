@@ -23,4 +23,7 @@ func TestStructSizesMatchWin32(t *testing.T) {
 	c := check.New(t)
 	c.Equal(uintptr(44), unsafe.Sizeof(WINDOWPLACEMENT{}))
 	c.Equal(uintptr(840), unsafe.Sizeof(DISPLAY_DEVICEW{}))
+	c.Equal(uintptr(220), unsafe.Sizeof(DEVMODEW{}))
+	c.Equal(uintptr(84), unsafe.Offsetof(DEVMODEW{}.DisplayOrientation))
+	c.Equal(uintptr(104), unsafe.Sizeof(MONITORINFOEXW{}))
 }

@@ -69,8 +69,7 @@ func AllFontFaces() (all, monospaced []FontFaceDescriptor) {
 		if ff := MatchFontFamily(family); ff != nil {
 			count := ff.Count()
 			for i := range count {
-				face := ff.Face(i)
-				w, sp, sl := face.Style()
+				_, w, sp, sl := ff.Style(i)
 				ffd := FontFaceDescriptor{
 					Family:  family,
 					Weight:  w,
@@ -81,7 +80,7 @@ func AllFontFaces() (all, monospaced []FontFaceDescriptor) {
 					all = append(all, ffd)
 					ma[ffd] = struct{}{}
 				}
-				if face.Monospaced() {
+				if face := ff.Face(i); face != nil && face.Monospaced() {
 					if _, exists := mm[ffd]; !exists {
 						monospaced = append(monospaced, ffd)
 						mm[ffd] = struct{}{}
@@ -155,9 +154,11 @@ func (f *FontFace) Font(capHeightSizeInLogicalPixels float32) Font {
 		}
 	}
 	fi.size = capHeightSizeInLogicalPixels
-	fontSizeCacheLock.Lock()
-	fontSizeCache[fd] = size
-	fontSizeCacheLock.Unlock()
+	if f.face.LoadError() == nil { // otherwise there was nothing to measure, and another face may yet load this font
+		fontSizeCacheLock.Lock()
+		fontSizeCache[fd] = size
+		fontSizeCacheLock.Unlock()
+	}
 	return fi
 }
 
@@ -191,6 +192,13 @@ func (f *FontFace) createFontWithSize(size float32) *fontImpl {
 	}
 	fi.font.SetSubpixel(true)
 	fi.font.SetForceAutoHinting(true)
+	// LCD subpixel anti-aliasing, which is what the platform text stacks do and what small text needs to look like
+	// anything but a gray smear. It is a request, not a guarantee: the font stack only produces a real LCD mask when
+	// the destination surface declares a pixel geometry, and falls back to grayscale everywhere else (an offscreen
+	// layer, a PDF, a surface left at PixelGeometryUnknown). So the request is made whatever the display's layout,
+	// leaving the surface to decide: the system fonts are created while the package initializes, before an
+	// application can call SetTextPixelGeometry, and must follow it all the same.
+	fi.font.SetEdging(font.EdgingSubpixelAntiAlias)
 	// Using hinting on some platforms (Linux, for example) was resulting in bad placement of the text. Carefully test
 	// any changes away from no font hinting on all supported platforms.
 	fi.font.SetHinting(font.HintingNone)

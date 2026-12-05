@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 
+	canvassurface "github.com/richardwilkes/canvas/surface"
 	"github.com/richardwilkes/toolbox/v3/check"
 	"github.com/richardwilkes/toolbox/v3/errs"
 	"github.com/richardwilkes/toolbox/v3/geom"
@@ -94,7 +95,7 @@ func TestSurfaceCPURendering(t *testing.T) {
 		defer s.dispose()
 		size := geom.NewSize(4, 3)
 		scale := geom.NewPoint(2, 2)
-		cnv, err := s.prepareCanvas(size, scale)
+		cnv, err := s.prepareCanvas(size, scale, canvassurface.Props{})
 		c.NoError(err)
 		c.NotNil(cnv)
 		c.Nil(s.context)
@@ -111,10 +112,10 @@ func TestSurfaceCPURendering(t *testing.T) {
 		c.Equal(uint32(0xff0000ff), pixels.Pix[len(pixels.Pix)-1])
 		// The same size must reuse the surface; a different size must rebuild it.
 		first := s.surface
-		_, err = s.prepareCanvas(size, scale)
+		_, err = s.prepareCanvas(size, scale, canvassurface.Props{})
 		c.NoError(err)
 		c.Equal(first, s.surface)
-		_, err = s.prepareCanvas(geom.NewSize(5, 3), scale)
+		_, err = s.prepareCanvas(geom.NewSize(5, 3), scale, canvassurface.Props{})
 		c.NoError(err)
 		c.NotEqual(first, s.surface)
 		c.Equal(int32(10), s.rasterPixmap().Width)
@@ -125,7 +126,7 @@ func TestSurfaceCPURenderingFlushAndDisposeAreSafe(t *testing.T) {
 	c := check.New(t)
 	withCPURendering(func() {
 		s := &surface{}
-		_, err := s.prepareCanvas(geom.NewSize(2, 2), geom.NewPoint(1, 1))
+		_, err := s.prepareCanvas(geom.NewSize(2, 2), geom.NewPoint(1, 1), canvassurface.Props{})
 		c.NoError(err)
 		// Neither flush (which only has GL work to do) nor dispose may touch a GL context that does not exist.
 		s.flush(true)

@@ -105,6 +105,50 @@ func nativeIsDarkModeEnabled() bool {
 	return atomic.LoadUint32(&w32AppUsesLightThemeValue) == 0
 }
 
+// nativeDefaultTextGamma is the correction that matches what DirectWrite draws with the ClearType settings of the
+// primary display. A window takes those of the display it is on instead (Window.nativeTextSettings).
+func nativeDefaultTextGamma() (gamma, contrast float32) {
+	settings := w32DisplayTextSettings(w32PrimaryDisplayName(), w32.PrimaryDisplayOrientation())
+	return settings.gamma, settings.contrast
+}
+
+// nativeTextPixelGeometry reports what ClearType is set up for on the primary display, which is the layout the
+// ClearType tuner settled on for that panel and the one every other application there is drawing text for. A window
+// takes the layout of the display it is on instead (Window.nativeTextSettings).
+func nativeTextPixelGeometry() (geometry PixelGeometry, final bool) {
+	return w32DisplayTextSettings(w32PrimaryDisplayName(), w32.PrimaryDisplayOrientation()).geometry, true
+}
+
+// w32TextPixelGeometry maps the system's font smoothing settings, the rotation of a display and what the ClearType
+// tuner recorded for it to the subpixel layout text should be rendered for there. The tuner's record is the more
+// specific and wins where it says anything: it is per display, where the system-wide orientation is one answer for
+// all of them, and it can say that a display has no usable layout at all.
+func w32TextPixelGeometry(smoothing bool, smoothingType, orientation, rotation uint32, tuned w32ClearType) PixelGeometry {
+	if !smoothing || smoothingType != w32.FE_FONTSMOOTHINGCLEARTYPE || tuned.level == 0 || tuned.pixelStructure == 0 {
+		return PixelGeometryUnknown
+	}
+	bgr := orientation == w32.FE_FONTSMOOTHINGORIENTATIONBGR
+	switch rotation {
+	case w32.DMDO_DEFAULT:
+	case w32.DMDO_180:
+		// The setting describes the panel the right way up; upside down, its stripes run in the opposite order.
+		bgr = !bgr
+	default:
+		// In portrait the stripes are stacked vertically. GDI's ClearType carries on as though they were not, and
+		// which of the two vertical orders a quarter turn produces depends on which way the driver counts it, so
+		// rather than risk colored fringes, fall back to grayscale.
+		return PixelGeometryUnknown
+	}
+	if tuned.pixelStructure > 0 {
+		// The tuner recorded what the user picked on the display as it is mounted, so it is not reversed.
+		bgr = tuned.pixelStructure == 2
+	}
+	if bgr {
+		return PixelGeometryBGRH
+	}
+	return PixelGeometryRGBH
+}
+
 func nativeDoubleClickInterval() time.Duration {
 	return w32.GetDoubleClickTime()
 }

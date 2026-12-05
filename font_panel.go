@@ -222,8 +222,7 @@ func (p *FontPanel) adjustForCurrentFontFamily() {
 	possibleSlants := make(map[slant.Enum]bool)
 	possibleSpacings := make(map[spacing.Enum]bool)
 	for i := range count {
-		face := family.Face(i)
-		w, sp, sl := face.Style()
+		_, w, sp, sl := family.Style(i)
 		possibleWeights[w] = true
 		possibleSlants[sl] = true
 		possibleSpacings[sp] = true

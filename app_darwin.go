@@ -138,6 +138,20 @@ func nativeIsDarkModeEnabled() bool {
 	return cocoa.IsDarkModeEnabled()
 }
 
+// nativeDefaultTextGamma is the font stack's own default, the sRGB curve with a contrast of 0.5. It only comes into
+// play where subpixel text is asked for through SetTextPixelGeometry: text is otherwise anti-aliased in grayscale on
+// macOS, which the correction does not apply to.
+func nativeDefaultTextGamma() (gamma, contrast float32) {
+	return 0, 0.5
+}
+
+// nativeTextPixelGeometry reports no subpixel layout, which leaves text anti-aliased in grayscale. That is what macOS
+// itself has drawn since it dropped subpixel anti-aliasing in 10.14, there is no public API that gives a panel's
+// layout, and on the Retina displays most Macs have there is nothing left for it to improve.
+func nativeTextPixelGeometry() (geometry PixelGeometry, final bool) {
+	return PixelGeometryUnknown, true
+}
+
 func nativeDoubleClickInterval() time.Duration {
 	return cocoa.DoubleClickInterval()
 }
