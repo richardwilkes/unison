@@ -789,21 +789,21 @@ func TestX11FrameThemeFollowsDarkMode(t *testing.T) {
 }
 
 // TestLinuxXDGDataDirs verifies the directories a data file is looked for in: the user's own and then the system's,
-// with the defaults the XDG Base Directory Specification gives for either that is not set, and without any relative
-// path, which the specification says to ignore.
+// with the defaults the XDG Base Directory Specification gives for either that is not set, and with a relative path
+// ignored, as the specification says: one among the system's is dropped, and one for the user's is treated as not set.
 func TestLinuxXDGDataDirs(t *testing.T) {
 	c := check.New(t)
 	t.Setenv("XDG_DATA_HOME", "/home/someone/data")
 	t.Setenv("XDG_DATA_DIRS", "/opt/share:relative/share::/usr/share")
 	c.Equal([]string{"/home/someone/data", "/opt/share", "/usr/share"}, linuxXDGDataDirs())
 
+	defaults := []string{filepath.Join(xos.HomeDir(), ".local", "share"), "/usr/local/share", "/usr/share"}
 	t.Setenv("XDG_DATA_HOME", "")
 	t.Setenv("XDG_DATA_DIRS", "")
-	c.Equal([]string{filepath.Join(xos.HomeDir(), ".local", "share"), "/usr/local/share", "/usr/share"},
-		linuxXDGDataDirs())
+	c.Equal(defaults, linuxXDGDataDirs())
 
 	t.Setenv("XDG_DATA_HOME", "relative/data")
-	c.Equal([]string{"/usr/local/share", "/usr/share"}, linuxXDGDataDirs())
+	c.Equal(defaults, linuxXDGDataDirs())
 }
 
 // TestLinuxFindDataFile verifies that a data file is taken from the first directory that holds it, so that a user's own

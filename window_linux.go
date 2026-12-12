@@ -867,7 +867,8 @@ var x11KDEColorSchemes = sync.OnceValues(func() (light, dark string) {
 
 // linuxXDGDataDirs returns the XDG data directories, in the order a file is looked for in them: the user's own
 // ($XDG_DATA_HOME) and then the system's ($XDG_DATA_DIRS), with the defaults the XDG Base Directory Specification gives
-// for each that is not set. A relative path is ignored, as the specification requires.
+// for each that is not set. A relative path is ignored, as the specification requires: one in $XDG_DATA_DIRS is
+// dropped, and a relative $XDG_DATA_HOME is treated as not set.
 func linuxXDGDataDirs() []string {
 	system := os.Getenv("XDG_DATA_DIRS")
 	if system == "" {
