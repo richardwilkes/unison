@@ -15,8 +15,8 @@ import (
 
 	"github.com/richardwilkes/canvas/colorcore"
 	canvasgeom "github.com/richardwilkes/canvas/geom"
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // copyToCanvasPoints is the element-wise conversion toCanvasPoints replaced with an unsafe reinterpret, kept here as an

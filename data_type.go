@@ -13,7 +13,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 
-	"github.com/richardwilkes/toolbox/v2/uti"
+	"github.com/richardwilkes/toolbox/v3/uti"
 )
 
 // CreatePrivateDataType registers and returns a new data type whose UTI is composed of the "private." prefix, the

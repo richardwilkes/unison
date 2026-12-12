@@ -18,8 +18,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/errs"
 	"github.com/richardwilkes/unison/internal/w32"
 	"golang.org/x/sys/windows"
 )

@@ -14,9 +14,9 @@ import (
 	"math/bits"
 	"slices"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/geom"
-	"github.com/richardwilkes/toolbox/v2/i18n"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/geom"
+	"github.com/richardwilkes/toolbox/v3/i18n"
 	"github.com/richardwilkes/unison/enums/align"
 	"github.com/richardwilkes/unison/enums/imgfmt"
 	"github.com/richardwilkes/unison/enums/paintstyle"

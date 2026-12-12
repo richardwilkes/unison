@@ -14,7 +14,7 @@ import (
 	"strconv"
 	"unsafe"
 
-	"github.com/richardwilkes/toolbox/v2/xruntime"
+	"github.com/richardwilkes/toolbox/v3/xruntime"
 	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/role"
 	"github.com/richardwilkes/unison/internal/w32"

@@ -12,8 +12,8 @@ package unison
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // TestFieldDropdownOpensOnlyInTheActiveWindow verifies that the dropdown of a field in a background window opens

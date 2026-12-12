@@ -12,7 +12,7 @@ package unison
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestNormalizeHue verifies the documented [0,360) contract, in particular for exact negative multiples of 360, which

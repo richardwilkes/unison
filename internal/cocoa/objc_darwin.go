@@ -34,8 +34,8 @@ import (
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/geom"
-	"github.com/richardwilkes/toolbox/v2/xruntime"
+	"github.com/richardwilkes/toolbox/v3/geom"
+	"github.com/richardwilkes/toolbox/v3/xruntime"
 )
 
 // Struct types matching the Apple 64-bit ABI. CGFloat and NSUInteger are both 8 bytes on every supported macOS

@@ -13,8 +13,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/xos"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/xos"
 )
 
 // TestAssetName pins the names down against what upack actually produces. These are a contract with the published

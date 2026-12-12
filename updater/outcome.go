@@ -10,8 +10,8 @@
 package updater
 
 import (
-	"github.com/richardwilkes/toolbox/v2/i18n"
-	"github.com/richardwilkes/toolbox/v2/xstrings"
+	"github.com/richardwilkes/toolbox/v3/i18n"
+	"github.com/richardwilkes/toolbox/v3/xstrings"
 )
 
 // ReportOutcome settles up after an update that was applied while the application was not running, clearing away what

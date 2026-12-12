@@ -24,11 +24,11 @@ import (
 	"sync"
 	"text/template"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/xfilepath"
-	"github.com/richardwilkes/toolbox/v2/ximage/icns"
-	"github.com/richardwilkes/toolbox/v2/xio"
-	"github.com/richardwilkes/toolbox/v2/xos"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/xfilepath"
+	"github.com/richardwilkes/toolbox/v3/ximage/icns"
+	"github.com/richardwilkes/toolbox/v3/xio"
+	"github.com/richardwilkes/toolbox/v3/xos"
 )
 
 func prepareBinary(cfg *Config) error {

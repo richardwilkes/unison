@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // reportWritesEnv, when set, turns a run of this test binary into a process that writes to its standard output and

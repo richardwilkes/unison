@@ -13,7 +13,7 @@ import (
 	"sync"
 
 	"github.com/ebitengine/purego"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // DisplayID is a CoreGraphics CGDirectDisplayID.

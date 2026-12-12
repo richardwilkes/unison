@@ -14,7 +14,7 @@ import (
 	"testing"
 
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // TestNewCursorMultipleReps checks that every rasterization handed to NewCursor, one or several, becomes a

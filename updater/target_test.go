@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/xos"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/xos"
 )
 
 // hostPath rewrites a path written with forward slashes into the host's own separator form.

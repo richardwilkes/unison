@@ -13,7 +13,7 @@ import (
 	"sync"
 
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 // ControlStateValue mirrors AppKit's NSControlStateValue (an NSInteger).

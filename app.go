@@ -17,8 +17,8 @@ import (
 	"time"
 
 	"github.com/richardwilkes/canvas/codecs"
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/xos"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/xos"
 	"github.com/richardwilkes/unison/enums/thememode"
 )
 

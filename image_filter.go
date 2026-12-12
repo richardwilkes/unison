@@ -15,7 +15,7 @@ import (
 	canvasgeom "github.com/richardwilkes/canvas/geom"
 	"github.com/richardwilkes/canvas/imagefilter"
 	"github.com/richardwilkes/canvas/shaders"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/geom"
 	"github.com/richardwilkes/unison/enums/colorchannel"
 	"github.com/richardwilkes/unison/enums/tilemode"
 )

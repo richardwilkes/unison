@@ -14,9 +14,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/geom"
-	"github.com/richardwilkes/toolbox/v2/tid"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/geom"
+	"github.com/richardwilkes/toolbox/v3/tid"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/mod"
@@ -41,7 +41,8 @@ func (h *testColumnHeader) Less() func(a, b string) bool        { return nil }
 // newHeaderTestTable builds a table with two 100-wide columns.
 func newHeaderTestTable() *unison.Table[*tableTestRow] {
 	table := newTestTable(flatRows(2)...)
-	table.Columns = append(table.Columns,
+	table.Columns = append(
+		table.Columns,
 		unison.ColumnInfo{ID: 0, Current: 100},
 		unison.ColumnInfo{ID: 1, Current: 100},
 	)

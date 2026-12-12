@@ -13,7 +13,7 @@ import (
 	"image"
 	"unsafe"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 	"github.com/richardwilkes/unison/internal/pixconv"
 	"github.com/richardwilkes/unison/internal/w32"
 )

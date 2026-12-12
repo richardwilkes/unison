@@ -12,8 +12,8 @@ package unison
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/uti"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/uti"
 )
 
 // TestSelectDataType verifies that selectDataType matches conformance in both directions. Prior to the fix, only

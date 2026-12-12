@@ -16,8 +16,8 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/xos"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/xos"
 )
 
 // noEnv stands in for a process with none of the sandbox markers set.

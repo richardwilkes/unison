@@ -14,7 +14,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 // phase is the step a staging operation has reached, so the caller can say what is happening.

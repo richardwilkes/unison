@@ -15,7 +15,7 @@ import (
 	"testing"
 
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/uti"
+	"github.com/richardwilkes/toolbox/v3/uti"
 )
 
 // testDataType is an unregistered custom type: the pasteboard APIs only read the UTI string, so registration with

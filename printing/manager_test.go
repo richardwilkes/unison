@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/grandcat/zeroconf"
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 func TestScanForPrintersClosesOutputOnResolverFailure(t *testing.T) {

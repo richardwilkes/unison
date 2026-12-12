@@ -13,7 +13,7 @@ import (
 	"os/exec"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 // x11RunDialogModal runs cmd (an external kdialog/zenity file dialog process) via runCmd while a hidden window runs a

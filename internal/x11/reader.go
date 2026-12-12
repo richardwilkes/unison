@@ -14,7 +14,7 @@ import (
 	"encoding/binary"
 	"io"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 const attemptToReadPastEndOfBufferErr = "attempt to read past end of buffer"

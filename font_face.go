@@ -15,8 +15,8 @@ import (
 
 	"github.com/richardwilkes/canvas/font"
 	"github.com/richardwilkes/canvas/fontmgr"
-	"github.com/richardwilkes/toolbox/v2/xmath"
-	"github.com/richardwilkes/toolbox/v2/xstrings"
+	"github.com/richardwilkes/toolbox/v3/xmath"
+	"github.com/richardwilkes/toolbox/v3/xstrings"
 	"github.com/richardwilkes/unison/enums/slant"
 	"github.com/richardwilkes/unison/enums/spacing"
 	"github.com/richardwilkes/unison/enums/weight"

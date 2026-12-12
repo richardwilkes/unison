@@ -12,7 +12,7 @@ package unison
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestCurrentGoroutineID verifies the property the UI thread check depends on: the ID identifies the goroutine, so it

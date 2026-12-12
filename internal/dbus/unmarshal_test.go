@@ -13,7 +13,7 @@ import (
 	"runtime"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // nestedVariantData returns the body of a variant nested the given number of levels deep, where the outermost level is

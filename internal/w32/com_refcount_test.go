@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestComRefCountLifecycle verifies ComAddRef/ComRelease implement IUnknown semantics and that exactly one release

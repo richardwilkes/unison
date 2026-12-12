@@ -14,7 +14,7 @@ package updater
 import (
 	"os"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 // relaunch starts the newly installed application. Linux and Windows install a single executable, so there is nothing

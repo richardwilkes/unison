@@ -14,10 +14,10 @@ import (
 	"syscall"
 	"unsafe"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/uti"
-	"github.com/richardwilkes/toolbox/v2/xos"
-	"github.com/richardwilkes/toolbox/v2/xruntime"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/uti"
+	"github.com/richardwilkes/toolbox/v3/xos"
+	"github.com/richardwilkes/toolbox/v3/xruntime"
 	"github.com/richardwilkes/unison/drag"
 	"golang.org/x/sys/windows"
 )

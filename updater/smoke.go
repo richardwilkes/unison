@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 // smokeTestTimeout bounds the trial run. Printing a version string is near-instant; anything approaching this means the

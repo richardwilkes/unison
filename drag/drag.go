@@ -12,8 +12,8 @@ package drag
 import (
 	"net/url"
 
-	"github.com/richardwilkes/toolbox/v2/geom"
-	"github.com/richardwilkes/toolbox/v2/uti"
+	"github.com/richardwilkes/toolbox/v3/geom"
+	"github.com/richardwilkes/toolbox/v3/uti"
 	"github.com/richardwilkes/unison/enums/mod"
 )
 

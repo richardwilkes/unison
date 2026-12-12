@@ -12,7 +12,7 @@ package x11
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // writeMonitorInfo appends a RANDR 1.5 MONITORINFO to w: 24 fixed bytes followed by the monitor's inline list of

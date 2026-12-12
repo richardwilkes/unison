@@ -10,7 +10,7 @@
 package w32
 
 import (
-	"github.com/richardwilkes/toolbox/v2/xruntime"
+	"github.com/richardwilkes/toolbox/v3/xruntime"
 	"golang.org/x/sys/windows"
 )
 

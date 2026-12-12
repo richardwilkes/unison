@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestFinalFinishStartupSurvivesReentrantOpenFiles is the regression test for a self-deadlock in

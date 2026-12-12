@@ -13,10 +13,10 @@ import (
 	_ "embed"
 	"flag"
 
-	"github.com/richardwilkes/toolbox/v2/i18n"
-	"github.com/richardwilkes/toolbox/v2/xflag"
-	"github.com/richardwilkes/toolbox/v2/xos"
-	"github.com/richardwilkes/toolbox/v2/xslog"
+	"github.com/richardwilkes/toolbox/v3/i18n"
+	"github.com/richardwilkes/toolbox/v3/xflag"
+	"github.com/richardwilkes/toolbox/v3/xos"
+	"github.com/richardwilkes/toolbox/v3/xslog"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/cmd/example/demo"
 )
@@ -35,7 +35,7 @@ func main() {
 
 	logCfg := xslog.Config{Console: true}
 	logCfg.AddFlags()
-	xflag.Parse()
+	xos.ExitIfErr(xflag.Parse())
 
 	var options []unison.StartupOption
 	options = append(options, unison.StartupFinishedCallback(func() {

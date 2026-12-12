@@ -14,7 +14,7 @@ import (
 	"slices"
 	"strconv"
 
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // Diff returns the events that describe how cur differs from old, in the order an adapter must report them. It is pure

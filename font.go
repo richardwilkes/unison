@@ -18,7 +18,7 @@ import (
 
 	"github.com/richardwilkes/canvas/font"
 	"github.com/richardwilkes/canvas/textblob"
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 	"github.com/richardwilkes/unison/enums/slant"
 	"github.com/richardwilkes/unison/enums/spacing"
 	"github.com/richardwilkes/unison/enums/weight"

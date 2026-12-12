@@ -14,7 +14,7 @@ import (
 	"unicode/utf16"
 	"unsafe"
 
-	"github.com/richardwilkes/toolbox/v2/xruntime"
+	"github.com/richardwilkes/toolbox/v3/xruntime"
 )
 
 // The OLE automation allocator's BSTR entry point lives here rather than with the rest of oleaut32.dll, so that the

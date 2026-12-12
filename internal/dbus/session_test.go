@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // forgetSession puts the session connection back to the state it is in before anyone has asked for it. The caller must

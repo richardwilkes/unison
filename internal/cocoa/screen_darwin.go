@@ -11,7 +11,7 @@ package cocoa
 
 import (
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // Screen is a handle to an NSScreen. The instance is owned by AppKit's screen list, so the handle is not retained;

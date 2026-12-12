@@ -14,7 +14,7 @@ import (
 	"testing"
 	"unicode/utf16"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // makeDropFiles builds a CF_HDROP buffer: a DROPFILES header whose PFiles points at a double-null-terminated list of

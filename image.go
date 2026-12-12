@@ -23,11 +23,11 @@ import (
 	"github.com/richardwilkes/canvas/gpu/gl"
 	"github.com/richardwilkes/canvas/imagecore"
 	canvassurface "github.com/richardwilkes/canvas/surface"
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/geom"
-	"github.com/richardwilkes/toolbox/v2/xhash"
-	"github.com/richardwilkes/toolbox/v2/xhttp"
-	"github.com/richardwilkes/toolbox/v2/xmath"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/geom"
+	"github.com/richardwilkes/toolbox/v3/xhash"
+	"github.com/richardwilkes/toolbox/v3/xhttp"
+	"github.com/richardwilkes/toolbox/v3/xmath"
 	"github.com/zeebo/xxh3"
 )
 

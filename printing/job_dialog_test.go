@@ -25,7 +25,7 @@ import (
 
 	"github.com/OpenPrinting/goipp"
 	"github.com/richardwilkes/canvas/codecs"
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // encodeIPPAttributesResponse builds an encoded IPP Get-Printer-Attributes success response containing the given

@@ -21,7 +21,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestDHPrime verifies that the prime is the 1024-bit safe prime of RFC 2409 §6.2, whose first and last 64 bits are

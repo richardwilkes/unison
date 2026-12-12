@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestNeedsOverwritePrompt verifies that the overwrite confirmation is skipped only for the exact path the native

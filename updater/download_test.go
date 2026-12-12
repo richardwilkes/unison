@@ -21,7 +21,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // serveBytes stands up a server handing back the given payload, and returns an Asset describing it truthfully.

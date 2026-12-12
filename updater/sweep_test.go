@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // installation builds a fake install directory holding a target, a backup and a staging directory, and returns the

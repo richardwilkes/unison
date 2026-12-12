@@ -12,7 +12,7 @@ package unison
 import (
 	"slices"
 
-	"github.com/richardwilkes/toolbox/v2/xreflect"
+	"github.com/richardwilkes/toolbox/v3/xreflect"
 )
 
 // Grouper is the interface that a panel must implement to be part of a group.

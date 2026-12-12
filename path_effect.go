@@ -14,7 +14,7 @@ import (
 
 	canvaspatheffect "github.com/richardwilkes/canvas/patheffect"
 	"github.com/richardwilkes/canvas/stroke"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/geom"
 	"github.com/richardwilkes/unison/enums/patheffect"
 	"github.com/richardwilkes/unison/enums/trimmode"
 )

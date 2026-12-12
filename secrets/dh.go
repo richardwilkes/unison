@@ -18,7 +18,7 @@ import (
 	"io"
 	"math/big"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 // The Secret Service's "dh-ietf1024-sha256-aes128-cbc-pkcs7" algorithm: Diffie-Hellman over the 1024-bit MODP group,

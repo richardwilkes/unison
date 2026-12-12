@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 	"golang.org/x/sys/unix"
 )
 

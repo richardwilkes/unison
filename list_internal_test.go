@@ -12,8 +12,8 @@ package unison
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // newFixedHeightBorderedList returns a list with a fixed cell height of 20 and a 2px border on all sides, sized so all

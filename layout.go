@@ -9,7 +9,7 @@
 
 package unison
 
-import "github.com/richardwilkes/toolbox/v2/geom"
+import "github.com/richardwilkes/toolbox/v3/geom"
 
 const (
 	// DefaultMaxSize is the default size that should be used for a maximum dimension if the target has no real

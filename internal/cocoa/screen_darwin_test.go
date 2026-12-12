@@ -12,7 +12,7 @@ package cocoa
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 func TestScreenFunctions(t *testing.T) {

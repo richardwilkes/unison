@@ -14,7 +14,7 @@ import (
 
 	"github.com/richardwilkes/canvas/colorcore"
 	canvasgeom "github.com/richardwilkes/canvas/geom"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // The canvas module ships its own geometry package that is independent of toolbox's geom. The two are not structurally
@@ -84,7 +84,7 @@ func toCanvasPoints(pts []geom.Point) []canvasgeom.Point {
 	if len(pts) == 0 {
 		return nil
 	}
-	return unsafe.Slice((*canvasgeom.Point)(unsafe.Pointer(&pts[0])), len(pts))
+	return unsafe.Slice((*canvasgeom.Point)(unsafe.Pointer(unsafe.SliceData(pts))), len(pts))
 }
 
 func toCanvasRect(r geom.Rect) canvasgeom.Rect {
@@ -123,7 +123,7 @@ func toCanvasColors(colors []Color) []colorcore.Color {
 	if len(colors) == 0 {
 		return nil
 	}
-	return unsafe.Slice((*colorcore.Color)(unsafe.Pointer(&colors[0])), len(colors))
+	return unsafe.Slice((*colorcore.Color)(unsafe.Pointer(unsafe.SliceData(colors))), len(colors))
 }
 
 func fromCanvasMatrix(m canvasgeom.Matrix) geom.Matrix {

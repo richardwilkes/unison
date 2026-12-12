@@ -15,7 +15,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 // rankOwner is the LSHandlerRank value that marks a file type as owned (and therefore exported) by the application.

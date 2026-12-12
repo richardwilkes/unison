@@ -16,12 +16,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/xflag"
-	"github.com/richardwilkes/toolbox/v2/xio"
-	"github.com/richardwilkes/toolbox/v2/xos"
-	"github.com/richardwilkes/toolbox/v2/xslog"
-	"github.com/richardwilkes/toolbox/v2/xterm"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/xflag"
+	"github.com/richardwilkes/toolbox/v3/xio"
+	"github.com/richardwilkes/toolbox/v3/xos"
+	"github.com/richardwilkes/toolbox/v3/xslog"
+	"github.com/richardwilkes/toolbox/v3/xterm"
 	"github.com/richardwilkes/unison/printing"
 )
 
@@ -39,7 +39,7 @@ func main() {
 	outputDesc := "The file to write to"
 	output := flag.String("output", defOutput, outputDesc)
 	flag.StringVar(output, "o", defOutput, outputDesc)
-	xflag.Parse()
+	xos.ExitIfErr(xflag.Parse())
 	scan(*duration, *output)
 	xos.Exit(0)
 }

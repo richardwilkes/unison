@@ -13,7 +13,7 @@ import (
 	"encoding/binary"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestNewColormapNotifyEvent verifies that a ColormapNotify event is decoded at the offsets the protocol specifies.

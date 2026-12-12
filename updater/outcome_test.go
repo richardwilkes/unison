@@ -12,7 +12,7 @@ package updater
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // Only an update that left the user on the old version is worth interrupting them for, including one that was staged

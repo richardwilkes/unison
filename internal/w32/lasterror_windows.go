@@ -13,7 +13,7 @@ import (
 	"errors"
 	"syscall"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 // lastError describes a failed Windows API call using the last-error value that Call or SyscallN captured for it.

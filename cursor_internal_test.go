@@ -13,8 +13,8 @@ import (
 	"image"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // Everything in this file is deliberately restricted to the pure-CPU portions of the cursor machinery: no native cursor

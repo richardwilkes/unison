@@ -12,7 +12,7 @@ package w32
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestEnumFetchCount exercises the IEnumFORMATETC::Next position arithmetic, including the partial-fetch case that

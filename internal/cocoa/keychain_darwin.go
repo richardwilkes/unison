@@ -16,7 +16,7 @@ import (
 
 	"github.com/ebitengine/purego"
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 // OSStatus is a Security framework result code. It implements error so a failed call can be tested with errors.Is.

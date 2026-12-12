@@ -13,8 +13,8 @@ import (
 	"sync"
 
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // Menu is a handle to an NSMenu. NewMenu returns an owned (+1) reference; balance it with Release. Ownership flows

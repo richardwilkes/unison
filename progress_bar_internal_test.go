@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/richardwilkes/canvas/raster"
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // runTasksFor runs whatever arrives in the task queue, through the same recovery path the UI loop uses, until the

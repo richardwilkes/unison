@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/geom"
-	"github.com/richardwilkes/toolbox/v2/xmath"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/geom"
+	"github.com/richardwilkes/toolbox/v3/xmath"
 	"github.com/richardwilkes/unison"
 	"github.com/richardwilkes/unison/enums/align"
 )
@@ -92,7 +92,8 @@ func TestFlexLayoutPreferredSizes(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			c := check.New(t)
 			// Two columns, two rows. Column widths are the max of their cells; row heights likewise.
-			parent := newFlexParent(tc.layout,
+			parent := newFlexParent(
+				tc.layout,
 				fixedPanel(100, 20),
 				fixedPanel(50, 30),
 				fixedPanel(60, 40),
@@ -108,7 +109,8 @@ func TestFlexLayoutPreferredSizes(t *testing.T) {
 
 func TestFlexLayoutMinimumSizes(t *testing.T) {
 	c := check.New(t)
-	parent := newFlexParent(&unison.FlexLayout{Columns: 1},
+	parent := newFlexParent(
+		&unison.FlexLayout{Columns: 1},
 		sizedPanel(geom.NewSize(50, 10), geom.NewSize(100, 20)),
 	)
 	minSize, prefSize, _ := parent.Sizes(geom.Size{})
@@ -129,7 +131,8 @@ func TestFlexLayoutNegativeSpacingClamped(t *testing.T) {
 
 func TestFlexLayoutEqualColumns(t *testing.T) {
 	c := check.New(t)
-	parent := newFlexParent(&unison.FlexLayout{Columns: 2, EqualColumns: true},
+	parent := newFlexParent(
+		&unison.FlexLayout{Columns: 2, EqualColumns: true},
 		fixedPanel(100, 20),
 		fixedPanel(40, 20),
 	)
@@ -143,7 +146,8 @@ func TestFlexLayoutHSpan(t *testing.T) {
 	spanning := fixedPanel(200, 20)
 	data := &unison.FlexLayoutData{HSpan: 2, VSpan: 1, HAlign: align.Start, VAlign: align.Middle}
 	spanning.SetLayoutData(data)
-	parent := newFlexParent(&unison.FlexLayout{Columns: 2},
+	parent := newFlexParent(
+		&unison.FlexLayout{Columns: 2},
 		spanning,
 		fixedPanel(30, 10),
 		fixedPanel(30, 10),

@@ -12,7 +12,7 @@ package updater
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // A plain `go build` from a git checkout stamps a VCS pseudo-version, which sorts above the latest release, so failing

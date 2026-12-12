@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/uti"
-	"github.com/richardwilkes/toolbox/v2/xreflect"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/uti"
+	"github.com/richardwilkes/toolbox/v3/xreflect"
 	"github.com/richardwilkes/unison/drag"
 	"golang.org/x/text/encoding"
 	"golang.org/x/text/encoding/charmap"

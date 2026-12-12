@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/geom"
 	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/enums/behavior"
 	checkenum "github.com/richardwilkes/unison/enums/check"
@@ -1320,7 +1320,8 @@ func (t *axVirtualRowTable) ProvideAccessibility(b *AccessibilityBuilder) {
 	// A nil in the list is skipped rather than describing anything, since a widget building this list from its own
 	// content may well have a hole in it, and so is an entry whose index says the panel is not one the widget holds:
 	// pushing a negative index onto a cell's path would make a key no request could resolve.
-	children = append(children,
+	children = append(
+		children,
 		axChildAt{index: 0},
 		axChildAt{panel: t.cells[0].AsPanel(), index: -1},
 		// The first cell again, which is already in this tree: describing it a second time would list its id beneath the

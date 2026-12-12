@@ -13,7 +13,7 @@ import (
 	"sync"
 
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/uti"
+	"github.com/richardwilkes/toolbox/v3/uti"
 )
 
 type (

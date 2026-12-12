@@ -13,7 +13,7 @@ import (
 	"sync"
 
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 // Callbacks invoked by the window delegates created by NewWindowDelegate. They are invoked on the main thread from

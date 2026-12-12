@@ -17,9 +17,9 @@ import (
 	"path/filepath"
 	"runtime"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/xio"
-	"github.com/richardwilkes/toolbox/v2/xos"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/xio"
+	"github.com/richardwilkes/toolbox/v3/xos"
 )
 
 // stagePayload unpacks the downloaded archive. The Linux and Windows distributions hold exactly one file, the

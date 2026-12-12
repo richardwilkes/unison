@@ -10,8 +10,8 @@
 package unison
 
 import (
-	"github.com/richardwilkes/toolbox/v2/i18n"
-	"github.com/richardwilkes/toolbox/v2/xos"
+	"github.com/richardwilkes/toolbox/v3/i18n"
+	"github.com/richardwilkes/toolbox/v3/xos"
 	"github.com/richardwilkes/unison/enums/check"
 	"github.com/richardwilkes/unison/enums/mod"
 )
@@ -180,7 +180,8 @@ func windowListUpdater(m Menu) {
 
 func createSelectWindowMenuItem(f MenuFactory, id int, wnd, active *Window) MenuItem {
 	enabled := active != wnd
-	mi := f.NewItem(id, wnd.Title(), KeyBinding{},
+	mi := f.NewItem(
+		id, wnd.Title(), KeyBinding{},
 		func(_ MenuItem) bool { return enabled },
 		func(_ MenuItem) { wnd.ToFront() },
 	)

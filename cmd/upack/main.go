@@ -12,10 +12,10 @@ package main
 import (
 	"flag"
 
-	"github.com/richardwilkes/toolbox/v2/xflag"
-	"github.com/richardwilkes/toolbox/v2/xos"
-	"github.com/richardwilkes/toolbox/v2/xslog"
-	"github.com/richardwilkes/toolbox/v2/xyaml"
+	"github.com/richardwilkes/toolbox/v3/xflag"
+	"github.com/richardwilkes/toolbox/v3/xos"
+	"github.com/richardwilkes/toolbox/v3/xslog"
+	"github.com/richardwilkes/toolbox/v3/xyaml"
 	"github.com/richardwilkes/unison/cmd/upack/packager"
 )
 
@@ -33,7 +33,7 @@ func main() {
 	flag.BoolVar(createDist, "d", false, "Short version of -dist")
 	logCfg := xslog.Config{Console: true}
 	logCfg.AddFlags()
-	xflag.Parse()
+	xos.ExitIfErr(xflag.Parse())
 	args := flag.Args()
 	if len(args) != 1 {
 		xos.ExitWithMsg("must provide exactly one argument specifying the configuration file")

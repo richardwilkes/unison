@@ -14,8 +14,8 @@ import (
 	"os"
 	"strings"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/xos"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/xos"
 )
 
 // FinishFlag is the command line flag that puts a copy of the application into helper mode, followed by the path of the

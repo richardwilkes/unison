@@ -14,7 +14,7 @@ import (
 	"math"
 
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // Cursor is a handle to an NSCursor.

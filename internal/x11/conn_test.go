@@ -28,8 +28,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/xio"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/xio"
 )
 
 // newPipeConn returns a Conn wired to the client end of an in-memory pipe with its reader and writer goroutines

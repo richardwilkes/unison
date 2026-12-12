@@ -12,8 +12,8 @@ package unison
 import (
 	"github.com/richardwilkes/canvas/pdf"
 	"github.com/richardwilkes/canvas/stream"
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // PageProvider defines the methods required of a PDF producer.

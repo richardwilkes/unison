@@ -12,8 +12,8 @@ package w32
 import (
 	"unsafe"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/xos"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/xos"
 	"golang.org/x/sys/windows"
 )
 

@@ -12,7 +12,7 @@ package demo
 import (
 	_ "embed" // Used to embed the images
 
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/geom"
 	"github.com/richardwilkes/unison"
 )
 

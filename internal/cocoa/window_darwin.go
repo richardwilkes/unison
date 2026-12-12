@@ -14,8 +14,8 @@ import (
 	"sync"
 
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // Window is a handle to a macWindow instance, an NSWindow subclass whose key/main window eligibility is fixed at

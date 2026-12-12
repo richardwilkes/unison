@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // neverSleep is a delay no test can afford to wait out. Passing it proves a path does not sleep at all: if it did, the

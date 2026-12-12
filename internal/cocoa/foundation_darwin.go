@@ -22,8 +22,8 @@ import (
 	"strings"
 
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/xos"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/xos"
 )
 
 // Array is a handle to an NSArray (toll-free bridged with the CFArray the cgo bridge used).

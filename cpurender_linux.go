@@ -11,7 +11,7 @@ package unison
 
 import (
 	"github.com/richardwilkes/canvas/raster"
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 	"github.com/richardwilkes/unison/internal/x11"
 )
 

@@ -12,7 +12,7 @@ package secrets
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestUseStoreNilSelectsThePlatformStore verifies that UseStore(nil) puts the platform store in use over the store

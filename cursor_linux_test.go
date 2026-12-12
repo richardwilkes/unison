@@ -12,7 +12,7 @@ package unison
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestX11CursorsWithoutConnection verifies that the built-in cursors can be requested before Start has connected to an

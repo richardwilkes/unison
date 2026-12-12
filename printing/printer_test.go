@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"github.com/OpenPrinting/goipp"
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 func TestPrintSendsContentLength(t *testing.T) {

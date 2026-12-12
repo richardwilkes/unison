@@ -16,8 +16,8 @@ import (
 	"github.com/richardwilkes/canvas/gpu/gl"
 	"github.com/richardwilkes/canvas/raster"
 	canvassurface "github.com/richardwilkes/canvas/surface"
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 var opengl *gl.Interface

@@ -12,7 +12,7 @@ package w32
 import (
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestRepackRGBAToBGRASwizzle verifies the channel reordering: RGBA words (R in the low byte) become the BGRA words

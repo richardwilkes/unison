@@ -22,8 +22,8 @@ import (
 	"github.com/richardwilkes/canvas/codecs"
 	"github.com/richardwilkes/canvas/gpu/gl"
 	"github.com/richardwilkes/canvas/imagecore"
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // TestImageBackedByRaster guards the invariant DrawImageNine relies on: an Image's underlying image is always a raster

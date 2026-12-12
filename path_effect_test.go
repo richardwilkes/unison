@@ -13,7 +13,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestComposeAndSumPathEffectNilOperands verifies that a nil *PathEffect operand collapses to the other operand (or to

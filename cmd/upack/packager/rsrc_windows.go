@@ -26,7 +26,7 @@ import (
 	"text/template"
 	"unicode/utf16"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/errs"
 	"golang.org/x/image/draw"
 )
 

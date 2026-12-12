@@ -14,7 +14,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/richardwilkes/toolbox/v2/uti"
+	"github.com/richardwilkes/toolbox/v3/uti"
 )
 
 // CanRead returns true if the format can be read.

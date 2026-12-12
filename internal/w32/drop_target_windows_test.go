@@ -15,7 +15,7 @@ import (
 	"testing"
 	"unsafe"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // newTestDropTarget builds a DropTarget the way NewDropTarget does, minus the window and drag-drop helper, neither of

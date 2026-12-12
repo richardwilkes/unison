@@ -12,7 +12,7 @@ package uia
 import (
 	"unsafe"
 
-	"github.com/richardwilkes/toolbox/v2/geom"
+	"github.com/richardwilkes/toolbox/v3/geom"
 )
 
 // This file holds the parts of the UI Automation provider's shape that do not touch the OS: which COM interface each of

@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestHueDegreesStaysInRange verifies that the hue shown alongside the 0-359 label never falls outside that range.

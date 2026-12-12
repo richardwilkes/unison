@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"github.com/ebitengine/purego/objc"
-	"github.com/richardwilkes/toolbox/v2/check"
+	"github.com/richardwilkes/toolbox/v3/check"
 )
 
 // TestMenuStackMonitor proves the monitor an open menu stack installs: a press the application dispatches is reported

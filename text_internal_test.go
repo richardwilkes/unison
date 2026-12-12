@@ -16,9 +16,9 @@ import (
 
 	"github.com/richardwilkes/canvas/canvas"
 	"github.com/richardwilkes/canvas/raster"
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/geom"
-	"github.com/richardwilkes/toolbox/v2/xmath"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/geom"
+	"github.com/richardwilkes/toolbox/v3/xmath"
 	"github.com/richardwilkes/unison/internal/f32"
 )
 

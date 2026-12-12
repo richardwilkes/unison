@@ -18,9 +18,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/richardwilkes/toolbox/v2/errs"
-	"github.com/richardwilkes/toolbox/v2/xhttp"
-	"github.com/richardwilkes/toolbox/v2/xio"
+	"github.com/richardwilkes/toolbox/v3/errs"
+	"github.com/richardwilkes/toolbox/v3/xhttp"
+	"github.com/richardwilkes/toolbox/v3/xio"
 )
 
 // download streams the asset to dstPath, verifying both its length and its SHA-256 as it arrives.

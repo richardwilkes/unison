@@ -9,7 +9,7 @@
 
 package accessibility
 
-import "github.com/richardwilkes/toolbox/v2/geom"
+import "github.com/richardwilkes/toolbox/v3/geom"
 
 // maxTreeDepth bounds how far the two helpers that walk upwards, UnignoredParent and Path, will follow a chain of
 // Parent links. Real hierarchies are orders of magnitude shallower than this, so the limit never comes into play; it

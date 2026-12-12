@@ -13,8 +13,8 @@ import (
 	"os/exec"
 	"testing"
 
-	"github.com/richardwilkes/toolbox/v2/check"
-	"github.com/richardwilkes/toolbox/v2/errs"
+	"github.com/richardwilkes/toolbox/v3/check"
+	"github.com/richardwilkes/toolbox/v3/errs"
 )
 
 // TestX11RunDialogModalAbortsWhenWindowCreationFails is the regression test for the open and save dialogs' kdialog and

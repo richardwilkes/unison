@@ -9,7 +9,7 @@
 
 package unison
 
-import "github.com/richardwilkes/toolbox/v2/geom"
+import "github.com/richardwilkes/toolbox/v3/geom"
 
 var _ Border = &EmptyBorder{}
 
