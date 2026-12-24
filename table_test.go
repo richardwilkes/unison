@@ -2704,6 +2704,116 @@ func TestTableSizeColumnsToFitWithExcessInWithoutColumns(t *testing.T) {
 	c.NotPanics(func() { table.SizeColumnsToFitWithExcessIn(0) })
 }
 
+// TestTableSizeColumnsToFitWithExcessInScrollPanel verifies that fitting the columns of a table that is the content of
+// a scroll panel, as that panel is resized, fills the width the panel shows clear of its vertical bar, taking back what
+// the excess column was given when the panel was wider, and leaves the table to scroll sideways only when the excess
+// column is down to its minimum.
+func TestTableSizeColumnsToFitWithExcessInScrollPanel(t *testing.T) {
+	const (
+		minimum = 30
+		fixed   = 80 // The width of the content of the cells in the other column
+	)
+	for _, one := range []struct {
+		adjust     func(scroll *unison.ScrollPanel, table *unison.Table[*tableTestRow])
+		name       string
+		rows       int
+		area       float32 // What the excess column's cells need, by wrapping, as an area; 0 for a fixed height
+		width      float32 // The scroll panel's width, once narrowed
+		vertical   bool
+		horizontal bool
+	}{
+		{name: "few rows", rows: 2, width: 200},
+		{name: "a fractional width", rows: 2, width: 200.5},
+		{name: "enough rows for a vertical bar", rows: 40, width: 200, vertical: true},
+		{name: "a vertical bar brought on by wrapping", rows: 2, area: 6000, width: 200, vertical: true},
+		{name: "too narrow for the other column", rows: 2, width: 90, horizontal: true},
+		{
+			name: "borders and headers",
+			adjust: func(scroll *unison.ScrollPanel, table *unison.Table[*tableTestRow]) {
+				border := unison.NewEmptyBorder(geom.NewUniformInsets(3))
+				scroll.SetBorder(border)
+				scroll.ContentView().SetBorder(border)
+				table.SetBorder(border)
+				header := unison.NewPanel()
+				header.SetSizer(func(geom.Size) (minSize, prefSize, maxSize geom.Size) {
+					size := geom.NewSize(20, 20)
+					return size, size, size
+				})
+				scroll.SetRowHeader(header)
+				scroll.SetColumnHeader(unison.NewTableHeader(table))
+			},
+			rows:     40,
+			width:    240,
+			vertical: true,
+		},
+		{
+			name: "a scaled table",
+			adjust: func(_ *unison.ScrollPanel, table *unison.Table[*tableTestRow]) {
+				table.SetScale(geom.NewPoint(2, 2))
+			},
+			rows:     40,
+			width:    301,
+			vertical: true,
+		},
+	} {
+		t.Run(one.name, func(t *testing.T) {
+			c := check.New(t)
+			rows := flatRows(one.rows)
+			for _, row := range rows {
+				row.cellFactory = func(_, col int) unison.Paneler {
+					panel := unison.NewPanel()
+					panel.SetSizer(func(hint geom.Size) (minSize, prefSize, maxSize geom.Size) {
+						prefSize = geom.NewSize(fixed, 10)
+						if col == 0 && one.area > 0 && hint.Width > 0 {
+							prefSize.Height = one.area / hint.Width
+						}
+						return prefSize, prefSize, prefSize
+					})
+					return panel
+				}
+			}
+			table := newTestTable(rows...)
+			table.Columns = []unison.ColumnInfo{{ID: 0, Minimum: minimum}, {ID: 1}}
+			scroll := unison.NewScrollPanel()
+			scroll.SetContent(table, behavior.Fill, behavior.Fill)
+			if one.adjust != nil {
+				one.adjust(scroll, table)
+			}
+			scroll.FrameChangeCallback = func() { table.SizeColumnsToFitWithExcessIn(0) }
+			for _, width := range []float32{400, one.width} {
+				scroll.SetFrameRect(geom.NewRect(0, 0, width, 120))
+				scroll.ValidateLayout()
+			}
+
+			vBar := scroll.Bar(false)
+			hBar := scroll.Bar(true)
+			c.Equal(one.vertical, vBar.MaxValue() > 0, "whether the rows need the vertical bar")
+			c.Equal(one.horizontal, hBar.MaxValue() > 0, "whether the columns need the horizontal bar")
+			if one.horizontal {
+				c.Equal(float32(minimum), table.Columns[0].Current, "the excess column stops at its minimum")
+				return
+			}
+			view := scroll.ContentView()
+			limit := view.RectTo(view.ContentRect(false), scroll.AsPanel()).Right()
+			if one.vertical {
+				limit = vBar.FrameRect().X
+			}
+			// The last column's divider and the table's border lie between that column and the limit.
+			last := table.CellFrame(0, 1)
+			last.Width += table.Padding.Right
+			if table.ShowColumnDivider && table.ShowLastColumnDivider {
+				last.Width++
+			}
+			if border := table.Border(); border != nil {
+				last.Width += border.Insets().Right
+			}
+			gap := limit - table.RectTo(last, scroll.AsPanel()).Right()
+			c.True(gap >= 0, "the last column passes the limit by %v", -gap)
+			c.True(gap < table.Scale().X, "the columns stop %v short of the limit", gap)
+		})
+	}
+}
+
 // TestTableAccessibilityPressOpensRow verifies that pressing a row runs the double-click callback, which is the table's
 // "open this row" gesture and was unreachable from an assistive technology, and that the table itself offers no press
 // of its own: the default behavior would click the center of the table's whole frame, replacing the selection with

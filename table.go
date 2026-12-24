@@ -25,6 +25,7 @@ import (
 	"github.com/richardwilkes/toolbox/v3/xmath"
 	"github.com/richardwilkes/unison/accessibility"
 	"github.com/richardwilkes/unison/drag"
+	"github.com/richardwilkes/unison/enums/behavior"
 	"github.com/richardwilkes/unison/enums/check"
 	"github.com/richardwilkes/unison/enums/mod"
 	"github.com/richardwilkes/unison/enums/paintstyle"
@@ -2895,8 +2896,17 @@ func (t *Table[T]) cellPrefSize(rowData T, row, col int, widthConstraint float32
 }
 
 // SizeColumnsToFitWithExcessIn sizes each column to its preferred size, with the exception of the column with the given
-// ID, which gets set to any remaining width left over. If the provided column ID doesn't exist, the first column will
-// be used instead. The width filled is this view's, so the views of a table are expected to share a width.
+// ID, which gets set to any remaining width left over, but no less than its Minimum. If the provided column ID doesn't
+// exist, the first column will be used instead.
+//
+// When this view is itself the content of a ScrollPanel, the width filled is the one the ScrollPanel's current size
+// lets it show, less that of the vertical scroll bar when the rows need one. Otherwise, it is this view's own width.
+// The views of a table share its columns, so they are expected to share a width, too.
+//
+// The columns are not fitted again on their own. Call this again when the width to fill changes or the rows do, since
+// they may then need the vertical scroll bar, or no longer need it. In a ScrollPanel, do so from the ScrollPanel's
+// FrameChangeCallback rather than the table's, as the table's frame does not shrink until its columns do. When calling
+// it at any other time, mark the ScrollPanel for layout afterward.
 func (t *Table[T]) SizeColumnsToFitWithExcessIn(columnID int) {
 	for {
 		excessColumnIndex := max(t.ColumnIndexForID(columnID), 0)
@@ -2905,11 +2915,11 @@ func (t *Table[T]) SizeColumnsToFitWithExcessIn(columnID int) {
 		if !ok {
 			continue
 		}
-		width := t.ContentRect(false).Width
+		var used float32
 		if t.ShowColumnDivider {
-			width -= float32(len(t.Columns)) + t.leadingColumnDividerWidth()
+			used = float32(len(t.Columns)) + t.leadingColumnDividerWidth()
 			if !t.ShowLastColumnDivider && len(t.Columns) != 0 {
-				width++
+				used--
 			}
 		}
 		for col := range current {
@@ -2917,15 +2927,63 @@ func (t *Table[T]) SizeColumnsToFitWithExcessIn(columnID int) {
 				continue
 			}
 			t.Columns[col].Current = current[col]
-			width -= current[col]
+			used += current[col]
 		}
-		if excessColumnIndex < len(t.Columns) {
-			t.Columns[excessColumnIndex].Current = max(width, t.Columns[excessColumnIndex].Minimum)
+		fill := func(besideBar bool) bool {
+			if excessColumnIndex < len(t.Columns) {
+				col := &t.Columns[excessColumnIndex]
+				col.Current = max(t.widthToFill(besideBar)-used, col.Minimum)
+			}
+			return t.syncFittedRowHeights()
 		}
-		if t.syncFittedRowHeights() {
-			return
+		// Rows that need the bar even at their minimum height are spared being measured at the full width first.
+		start, endBefore := t.CurrentDrawRowRange()
+		besideBar := t.needsVerticalBar(float32(endBefore-start) * t.MinimumRowHeight * t.Scale().Y)
+		if !fill(besideBar) {
+			continue
 		}
+		if !besideBar {
+			// How tall the rows are may turn on the width just given to the excess column.
+			if _, pref, _ := t.Sizes(geom.Size{}); t.needsVerticalBar(pref.Height) && !fill(true) {
+				continue
+			}
+		}
+		return
 	}
+}
+
+// contentScroller returns the ScrollPanel this view is itself the content of, or nil if there is none.
+func (t *Table[T]) contentScroller() *ScrollPanel {
+	if s := t.ScrollRoot(); s != nil && t.parent == s.contentView {
+		return s
+	}
+	return nil
+}
+
+// widthToFill returns the width inside this view's border for SizeColumnsToFitWithExcessIn to fill. besideBar leaves
+// room for the vertical bar of the ScrollPanel this view is the content of.
+func (t *Table[T]) widthToFill(besideBar bool) float32 {
+	s := t.contentScroller()
+	if s == nil {
+		return t.ContentRect(false).Width
+	}
+	width := s.viewSize().Width
+	if besideBar {
+		width -= s.verticalBar.MinimumThickness
+	}
+	// DefaultSizes rounds up, so filling a fraction would make the table wider than the view.
+	width = xmath.Floor(width / t.Scale().X)
+	if border := t.Border(); border != nil {
+		width -= border.Insets().Width()
+	}
+	return width
+}
+
+// needsVerticalBar returns true if this view is the content of a ScrollPanel that shows its vertical bar when this
+// view's preferred height, in the ScrollPanel's coordinates, is the given one.
+func (t *Table[T]) needsVerticalBar(height float32) bool {
+	s := t.contentScroller()
+	return s != nil && s.heightBehavior != behavior.Follow && s.viewSize().Height < height
 }
 
 // SizeColumnsToFit sizes each column to its preferred size. If 'adjust' is true, the FrameRect of each view will be set

@@ -474,47 +474,65 @@ func (s *ScrollPanel) LayoutSizes(_ *Panel, hint geom.Size) (minSize, prefSize, 
 	return minSize, prefSize, MaxSize(prefSize)
 }
 
+// viewFrames returns the frames that this panel's current size calls for giving the content view and the header views.
+// The frame of a header view that isn't present is empty.
+func (s *ScrollPanel) viewFrames() (content, columnHeader, rowHeader geom.Rect) {
+	// Lay out from the content rect rather than the frame rect so the ScrollPanel's own border is honored. LayoutSizes
+	// adds those insets to the reported sizes, so ignoring them here would draw the content view and scroll bars on top
+	// of the border.
+	content = s.ContentRect(false)
+	columnHeaderTop := content.Y
+	if s.columnHeaderView != nil {
+		_, p, _ := s.columnHeader.AsPanel().Sizes(geom.NewSize(content.Width, 0))
+		height := min(content.Height, p.Height)
+		if border := s.columnHeaderView.Border(); border != nil {
+			height += border.Insets().Height()
+		}
+		content.Y += height
+		content.Height -= height
+	}
+	if s.rowHeaderView != nil {
+		_, p, _ := s.rowHeader.AsPanel().Sizes(geom.NewSize(0, content.Height))
+		rowHeader = content
+		rowHeader.Width = min(content.Width, p.Width)
+		if border := s.rowHeaderView.Border(); border != nil {
+			rowHeader.Width += border.Insets().Width()
+		}
+		content.X += rowHeader.Width
+		content.Width -= rowHeader.Width
+	}
+	if s.columnHeaderView != nil {
+		_, p, _ := s.columnHeader.AsPanel().Sizes(geom.NewSize(content.Width, 0))
+		columnHeader = content
+		columnHeader.Y = columnHeaderTop
+		columnHeader.Height = min(content.Height, p.Height)
+		if border := s.columnHeaderView.Border(); border != nil {
+			columnHeader.Height += border.Insets().Height()
+		}
+	}
+	return content, columnHeader, rowHeader
+}
+
+// viewSize returns the size of the region through which the content is seen, scroll bars included, that this panel's
+// current size calls for, whether or not it has been laid out at that size yet.
+func (s *ScrollPanel) viewSize() geom.Size {
+	r, _, _ := s.viewFrames()
+	if border := s.contentView.Border(); border != nil {
+		r = r.Inset(border.Insets())
+	}
+	return r.Size
+}
+
 // PerformLayout implements the Layout interface.
 func (s *ScrollPanel) PerformLayout(_ *Panel) {
 	s.layingOut = true
 	defer func() { s.layingOut = false }()
-	// Lay out from the content rect rather than the frame rect so the ScrollPanel's own border is honored. LayoutSizes
-	// adds those insets to the reported sizes, so ignoring them here would draw the content view and scroll bars on top
-	// of the border.
-	r := s.ContentRect(false)
-	columnHeaderTop := r.Y
-	if s.columnHeaderView != nil {
-		_, p, _ := s.columnHeader.AsPanel().Sizes(geom.NewSize(r.Width, 0))
-		height := min(r.Height, p.Height)
-		if border := s.columnHeaderView.Border(); border != nil {
-			insets := border.Insets()
-			height += insets.Height()
-		}
-		r.Y += height
-		r.Height -= height
-	}
+	r, columnHeaderFrame, rowHeaderFrame := s.viewFrames()
 	if s.rowHeaderView != nil {
-		_, p, _ := s.rowHeader.AsPanel().Sizes(geom.NewSize(0, r.Height))
-		row := r
-		row.Width = min(r.Width, p.Width)
-		if border := s.rowHeaderView.Border(); border != nil {
-			insets := border.Insets()
-			row.Width += insets.Width()
-		}
-		s.rowHeaderView.AsPanel().SetFrameRect(row)
-		r.X += row.Width
-		r.Width -= row.Width
+		s.rowHeaderView.SetFrameRect(rowHeaderFrame)
 	}
 	if s.columnHeaderView != nil {
-		_, p, _ := s.columnHeader.AsPanel().Sizes(geom.NewSize(r.Width, 0))
-		col := r
-		col.Y = columnHeaderTop
-		col.Height = min(r.Height, p.Height)
-		if border := s.columnHeaderView.Border(); border != nil {
-			insets := border.Insets()
-			col.Height += insets.Height()
-		}
-		s.columnHeaderView.AsPanel().SetFrameRect(col)
+		s.columnHeaderView.SetFrameRect(columnHeaderFrame)
 	}
 	viewContent := r
 	if border := s.contentView.Border(); border != nil {
