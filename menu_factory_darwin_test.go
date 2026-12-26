@@ -12,6 +12,7 @@ package unison
 import (
 	"testing"
 
+	"github.com/ebitengine/purego/objc"
 	"github.com/richardwilkes/toolbox/v3/check"
 	"github.com/richardwilkes/unison/internal/cocoa"
 )
@@ -48,4 +49,34 @@ func TestMacMenuDisposeOwnership(t *testing.T) {
 	borrowed := &macMenu{}
 	c.NotPanics(func() { borrowed.Dispose() })
 	c.False(borrowed.owned)
+}
+
+// TestMacMenuItemOutlivesMenuUntilHandled verifies that an item chosen from a menu stays usable until its handler has
+// run. The handler runs from the task queue, and a contextual menu is disposed of before that, as soon as it closes.
+// This test mutates the global task queue and therefore must not call t.Parallel.
+func TestMacMenuItemOutlivesMenuUntilHandled(t *testing.T) {
+	c := check.New(t)
+	resetTaskQueue()
+	withRecoveryCallback(t, func(err error) { c.NoError(err) })
+
+	f := &macMenuFactory{}
+	menu := f.NewMenu(1, "", nil)
+	var title string
+	item := f.NewItem(2, "Item", KeyBinding{}, nil, func(mi MenuItem) { title = mi.Title() })
+	menu.InsertItem(-1, item)
+	mi, ok := item.(*macMenuItem)
+	if !ok {
+		t.Fatalf("the factory made a %T, not a *macMenuItem", item)
+	}
+	native := objc.ID(mi.item)
+	retainCount := func() uint64 { return objc.Send[uint64](native, cocoa.Sel("retainCount")) }
+	before := retainCount()
+	// Choosing an item has AppKit send the item's action to its target.
+	native.Send(cocoa.Sel("target")).Send(objc.Send[objc.SEL](native, cocoa.Sel("action")), native)
+	if retainCount() <= before {
+		t.Fatal("a chosen item must be retained until its handler has run")
+	}
+	menu.Dispose()
+	drainTasks()
+	c.Equal("Item", title)
 }

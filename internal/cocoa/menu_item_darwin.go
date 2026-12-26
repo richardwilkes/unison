@@ -193,6 +193,17 @@ func (m MenuItem) Release() {
 	Release(objc.ID(m))
 }
 
+// Retain adds a reference to the item, so that its handle stays usable when the item is removed from its menu or the
+// menu is released. Balance it with Unretain rather than Release.
+func (m MenuItem) Retain() {
+	Retain(objc.ID(m))
+}
+
+// Unretain drops a reference added by Retain, leaving the item's registrations alone.
+func (m MenuItem) Unretain() {
+	Release(objc.ID(m))
+}
+
 // forgetRegistrations removes the item's validator and handler registrations and, if the item has a submenu, the
 // registrations of that entire submenu tree.
 func (m MenuItem) forgetRegistrations() {

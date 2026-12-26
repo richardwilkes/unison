@@ -68,9 +68,14 @@ func (f *macMenuFactory) NewItem(id int, title string, keyBinding KeyBinding, va
 		h = func(mi cocoa.MenuItem) {
 			// Run from the event loop rather than from inside AppKit's menu action dispatch, matching the in-window
 			// menus, so that a handler that opens a window or a modal dialog does so with the menu session fully over.
-			// processNextTask wraps the call in SafeCall.
+			// processNextTask wraps the call in SafeCall. The item is retained until then, since its menu may be gone
+			// first: a contextual menu is disposed of as soon as it closes.
 			item := &macMenuItem{factory: f, item: mi}
-			InvokeTask(func() { handler(item) })
+			mi.Retain()
+			InvokeTask(func() {
+				defer mi.Unretain()
+				handler(item)
+			})
 		}
 	}
 	mi := cocoa.NewMenuItem(id, title, macKeyCodeToMenuEquivalentMap[keyBinding.KeyCode],
