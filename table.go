@@ -1766,7 +1766,8 @@ func (t *Table[T]) forwardToPressedCell(where geom.Point, deliver func(target *P
 }
 
 // DefaultMouseUp provides the default mouse up handling. A left click on a selected row narrows the selection to that
-// row here, on the release, so that a drag that starts on it can carry the whole selection. A release outside the table
+// row here, on the release, so that a drag that starts on it can carry the whole selection. SelectionChangedCallback
+// hears of the narrowing once, and not at all when the row was already the whole selection. A release outside the table
 // is not a click and leaves the selection alone: the release that ends a press for a contextual menu arrives outside
 // every panel (see Window.endPressesForContextMenu), and the menu then acts on the selection the person made.
 func (t *Table[T]) DefaultMouseUp(where geom.Point, button int, mods mod.Modifiers) bool {
@@ -1785,12 +1786,7 @@ func (t *Table[T]) DefaultMouseUp(where geom.Point, button int, mods mod.Modifie
 	}
 
 	if !t.wasDragged && t.lastSel != "" && where.In(t.ContentRect(true)) {
-		t.ClearSelection()
-		t.selMap[t.lastSel] = true
-		t.selAnchor = t.lastSel
-		t.setLead(t.lastSel)
-		t.MarkForRedraw()
-		t.notifyOfSelectionChange()
+		t.axSelectOnly(t.lastSel, -1)
 	}
 
 	if !stop && t.lastMouseDownCellPanel != nil && t.lastMouseDownCellPanel.MouseUpCallback != nil {

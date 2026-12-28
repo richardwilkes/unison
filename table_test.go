@@ -1999,6 +1999,35 @@ func TestTableLeftReportsOneSelectionChange(t *testing.T) {
 	c.Equal([][]int{{1}}, reports, "the selection changes reported for Left")
 }
 
+// TestTableClickOnSelectedRowReportsOnlyANarrowing verifies that a click on a selected row reports the selection
+// narrowing to it as one change, never as an empty selection on the way, and reports nothing when the row was already
+// the whole selection.
+func TestTableClickOnSelectedRowReportsOnlyANarrowing(t *testing.T) {
+	for _, one := range []struct {
+		name     string
+		selected []int
+		reports  [][]int
+	}{
+		{name: "the sole selected row", selected: []int{1}},
+		{name: "one of several selected rows", selected: []int{0, 1, 2}, reports: [][]int{{1}}},
+	} {
+		t.Run(one.name, func(t *testing.T) {
+			c := check.New(t)
+			table := newCursorTable(flatRows(3)...)
+			table.Pack()
+			table.SelectByIndex(one.selected...)
+			var reports [][]int
+			table.SelectionChangedCallback = func() { reports = append(reports, selectedTableIndexes(table)) }
+			where := table.CellFrame(1, 0).Center()
+			table.DefaultMouseDown(where, unison.ButtonLeft, 1, 0)
+			table.DefaultMouseUp(where, unison.ButtonLeft, 0)
+			c.Equal(one.reports, reports, "the selection changes reported for the click")
+			c.Equal([]int{1}, selectedTableIndexes(table))
+			c.Equal(1, table.LeadRowIndex())
+		})
+	}
+}
+
 // newCursorTable returns a table of the given rows with three columns, for the tests that drive the cell cursor. The
 // rows name each of their columns, so that what the cursor is standing on can be told from what it reads as.
 func newCursorTable(rows ...*tableTestRow) *unison.Table[*tableTestRow] {
