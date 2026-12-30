@@ -104,9 +104,11 @@ func w32TextGamma(gamma, enhancedContrast float32) (tableGamma, tableContrast fl
 	return 1 + 0.8*(gamma-1), min(enhancedContrast/(1+enhancedContrast/2), 1)
 }
 
-// w32ReadClearType reads the ClearType settings of the display device of the given name, such as DISPLAY1, or those of
-// the primary display if there is no record of it, as DirectWrite does. A value the user's own settings do not hold is
-// taken from the machine's, where the tuner records some of them too, and one neither holds is DirectWrite's default.
+// w32ReadClearType reads the ClearType settings of the display device of the given name, such as DISPLAY1. A value the
+// user's own settings do not hold is taken from the machine's, where the tuner records some of them too, and one
+// neither holds is DirectWrite's default. As in DirectWrite, the primary display's record stands in for a missing one
+// separately in the user's settings and in the machine's, so the user's record of the primary display wins over the
+// machine's record of the display asked for.
 func w32ReadClearType(name string) w32ClearType {
 	values := make(map[string]uint64)
 	for _, root := range []registry.Key{registry.LOCAL_MACHINE, registry.CURRENT_USER} {

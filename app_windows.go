@@ -141,7 +141,9 @@ func w32TextPixelGeometry(smoothing bool, smoothingType, orientation, rotation u
 		return PixelGeometryUnknown
 	}
 	if tuned.pixelStructure > 0 {
-		// The tuner recorded what the user picked on the display as it is mounted, so it is not reversed.
+		// The tuner recorded what the user picked on the display as it is mounted, so it is not reversed. Neither is
+		// the primary display's record when it stands in for one this display lacks: that may be wrong for a display
+		// mounted the other way up, but it is what DirectWrite does, and so what other applications draw there.
 		bgr = tuned.pixelStructure == 2
 	}
 	if bgr {
