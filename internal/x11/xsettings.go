@@ -16,10 +16,11 @@ import (
 )
 
 // XSETTINGS (https://specifications.freedesktop.org/xsettings-spec/xsettings-spec-0.5.html) is the mechanism GTK-based
-// desktops (GNOME on X11, Cinnamon, MATE, XFCE, Budgie, ...) use to publish the active GTK theme to applications. It is
-// consulted as a fallback for dark-mode detection on desktops that do not implement the newer XDG Desktop Portal
-// "color-scheme" appearance setting. A theme is considered dark when "Gtk/ApplicationPreferDarkTheme" is set or when
-// the theme name contains "dark".
+// desktops (GNOME on X11, Cinnamon, MATE, XFCE, Budgie, ...) use to publish their settings to applications. Those for
+// text, its subpixel layout and hinting, are used on every desktop that publishes them. The GTK theme is only consulted
+// as a fallback for dark-mode detection on desktops that do not implement the newer XDG Desktop Portal "color-scheme"
+// appearance setting. A theme is considered dark when "Gtk/ApplicationPreferDarkTheme" is set or when the theme name
+// contains "dark" or "black".
 
 const (
 	xSettingsTypeInteger = iota
@@ -72,7 +73,7 @@ func (c *Conn) InitXSettings() {
 	}
 	if xs.manager, err = c.InternAtom("MANAGER", false); err == nil {
 		// Watch the root window for MANAGER ClientMessages so that a restarted settings daemon (a new selection owner)
-		// is picked up; without this, dark-mode tracking would silently stop working until the application restarted.
+		// is picked up; without this, changes to the settings would silently be missed until the application restarted.
 		// Per the XSETTINGS spec, this must be selected before the selection owner is queried so an ownership change
 		// cannot slip between the two.
 		c.ChangeWindowAttributes(c.RootWindow(), WindowMaskEventMask,
@@ -108,7 +109,7 @@ func (c *Conn) resolveXSettingsManager() {
 		return
 	}
 	xs.window = owner
-	// Select for property changes on the manager window so we are notified when the theme changes.
+	// Select for property changes on the manager window so we are notified when a setting changes.
 	c.ChangeWindowAttributes(owner, WindowMaskEventMask, &WindowCreationAttributes{EventMask: EventMaskPropertyChange})
 	c.readXSettings()
 }
