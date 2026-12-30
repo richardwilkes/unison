@@ -12,6 +12,7 @@ package unison
 import (
 	"testing"
 
+	canvassurface "github.com/richardwilkes/canvas/surface"
 	"github.com/richardwilkes/toolbox/v3/check"
 	"github.com/richardwilkes/toolbox/v3/geom"
 	"github.com/richardwilkes/unison/enums/mod"
@@ -701,4 +702,76 @@ func TestModalCenterFrameInDisplaySpace(t *testing.T) {
 	}
 	c.Equal(geom.NewRect(300, 150, 400, 300),
 		modalCenterFrame(d, geom.NewRect(0, 0, 800, 600), geom.NewRect(0, 0, 400, 300)))
+}
+
+// w32StaleSurfaceProps are surface props no display's text settings resolve to.
+var w32StaleSurfaceProps = canvassurface.Props{PixelGeometry: PixelGeometryBGRV}
+
+// newW32TextSettingsTestWindows makes the given number of windows the only ones there are, each with a handle no window
+// has and with surface props that have been resolved, for its display's layout whatever TextPixelGeometryEnvKey says.
+func newW32TextSettingsTestWindows(t *testing.T, count int) []*Window {
+	t.Helper()
+	t.Setenv(TextPixelGeometryEnvKey, "")
+	priorWindows, priorRedrawSet, priorWakePending := windowList, redrawSet, redrawWakePending
+	t.Cleanup(func() { windowList, redrawSet, redrawWakePending = priorWindows, priorRedrawSet, priorWakePending })
+	redrawSet = make(map[*Window]struct{})
+	windowList = make([]*Window, 0, count)
+	for i := range count {
+		w := newMouseButtonTestWindow()
+		w.valid = true
+		w.wnd.wnd = ^windows.HWND(i + 1)
+		w.surfaceProps()
+		windowList = append(windowList, w)
+	}
+	return windowList
+}
+
+// TestW32TextMonitorCheck verifies that a window that was last drawn for another display redraws with the text settings
+// of the one it is on when it is moved, and also when it is resized, which can take it onto another display without
+// moving its origin.
+func TestW32TextMonitorCheck(t *testing.T) {
+	c := check.New(t)
+	for _, msg := range []uint32{w32.WM_MOVE, w32.WM_SIZE} {
+		w := newW32TextSettingsTestWindows(t, 1)[0]
+		current := w.surfaceProps()
+		w.wnd.textMonitor = w32.MonitorFromWindow(w.wnd.wnd, w32.MONITOR_DEFAULTTONEAREST)
+		w32WndProc(w.wnd.wnd, msg, 0, 0)
+		c.Equal(0, len(redrawSet), "%#x: still on the same display", msg)
+
+		w.lastSurfaceProps = w32StaleSurfaceProps
+		w.wnd.textMonitor = ^w32.HMONITOR(0)
+		w32WndProc(w.wnd.wnd, msg, 0, 0)
+		c.Equal(1, len(redrawSet), "%#x: now on another", msg)
+		c.Equal(current, w.surfaceProps(), "%#x", msg)
+	}
+}
+
+// TestW32SettingChangeRedraws verifies that a broadcast that something about the system has changed redraws only the
+// windows whose text settings are no longer those they were last drawn with, however many windows receive it.
+func TestW32SettingChangeRedraws(t *testing.T) {
+	c := check.New(t)
+	for _, msg := range []uint32{w32.WM_SETTINGCHANGE, w32.WM_DISPLAYCHANGE} {
+		wnds := newW32TextSettingsTestWindows(t, 3)
+		current := wnds[1].surfaceProps()
+		generation := textSettingsGeneration.Load()
+		broadcast := func() {
+			for _, w := range wnds {
+				w32WndProc(w.wnd.wnd, msg, 0, 0)
+			}
+		}
+		broadcast()
+		c.Equal(0, len(redrawSet), "%#x: nothing about text has changed", msg)
+
+		wnds[1].lastSurfaceProps = w32StaleSurfaceProps
+		broadcast()
+		c.Equal(map[*Window]struct{}{wnds[1]: {}}, redrawSet, "%#x: changed for one window", msg)
+		c.Equal(current, wnds[1].surfaceProps(), "%#x", msg)
+		c.Equal(generation, textSettingsGeneration.Load(), "%#x: no window has the others start over", msg)
+
+		undrawn := wnds[2]
+		undrawn.surfacePropsGen = 0
+		undrawn.lastSurfaceProps = w32StaleSurfaceProps
+		broadcast()
+		c.Equal(1, len(redrawSet), "%#x: a window yet to be drawn is left alone", msg)
+	}
 }

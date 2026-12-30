@@ -512,6 +512,7 @@ func w32WndProc(hWnd windows.HWND, uMsg uint32, wParam w32.WPARAM, lParam w32.LP
 				w.lastHeight = height
 				w.resized()
 			}
+			w.w32CheckTextMonitor()
 			w.w32RefreshAccessibilityGeometry()
 			return 0
 		case w32.WM_MOVE:
@@ -521,9 +522,9 @@ func w32WndProc(hWnd windows.HWND, uMsg uint32, wParam w32.WPARAM, lParam w32.LP
 			return 0
 		case w32.WM_SETTINGCHANGE, w32.WM_DISPLAYCHANGE:
 			// A change to the font smoothing settings is announced with a WM_SETTINGCHANGE, and a display that is
-			// rotated, added or removed with a WM_DISPLAYCHANGE, so every window reads its display's text settings
-			// afresh. Both carry on to DefWindowProc.
-			textSettingsChanged()
+			// rotated, added or removed with a WM_DISPLAYCHANGE. Every window is sent both, and for much else besides,
+			// so each looks after itself. Both carry on to DefWindowProc.
+			w.w32RefreshTextSettings()
 		case w32.WM_SIZING:
 			return 1
 		case w32.WM_GETMINMAXINFO:
@@ -1154,12 +1155,24 @@ func (w *Window) nativeTextSettings() (geometry PixelGeometry, gamma, contrast f
 	return settings.geometry, settings.gamma, settings.contrast, true
 }
 
-// w32CheckTextMonitor has the window take the text settings of another display when it has moved onto one. Two
-// displays at the same DPI send no WM_DPICHANGED between them, so a move is all there is to go on. A window that has
-// yet to read any settings has none to replace.
+// w32CheckTextMonitor has the window take the text settings of another display when it has been moved onto one, or
+// resized until most of it is there. Two displays at the same DPI send no WM_DPICHANGED between them, so this has to be
+// checked on every move and resize. A window that has yet to read any settings has none to replace.
 func (w *Window) w32CheckTextMonitor() {
 	if w.wnd.textMonitor != 0 && w32.MonitorFromWindow(w.wnd.wnd, w32.MONITOR_DEFAULTTONEAREST) != w.wnd.textMonitor {
-		w.surfacePropsGen = 0 // resolved again by the next draw
+		w.w32RefreshTextSettings()
+	}
+}
+
+// w32RefreshTextSettings reads the text settings of the display the window is on again, and has the window redraw if
+// they change what it is drawn with. A window that has yet to read any does so when it is first drawn.
+func (w *Window) w32RefreshTextSettings() {
+	if w.surfacePropsGen == 0 {
+		return
+	}
+	prior := w.lastSurfaceProps
+	w.surfacePropsGen = 0 // has surfaceProps resolve them again
+	if w.surfaceProps() != prior {
 		w.MarkForRedraw()
 	}
 }

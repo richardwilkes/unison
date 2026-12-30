@@ -51,8 +51,8 @@ const TextPixelGeometryEnvKey = "UNISON_SUBPIXEL_AA_TYPE"
 var textPixelGeometry atomic.Int32
 
 // textSettingsGeneration counts the changes to what text is drawn with that may concern every window: the overrides
-// made through this package, and the platform's settings where it reports changes to them. A window resolves its
-// surface props again once the count has moved on from the one it resolved them at.
+// made through this package, and the platform's settings where it has one set of them for every display. A window
+// resolves its surface props again once the count has moved on from the one it resolved them at.
 var textSettingsGeneration atomic.Uint64
 
 // TextPixelGeometry returns the subpixel layout text is rendered for by default. Unless SetTextPixelGeometry or,
@@ -140,7 +140,7 @@ func textSettingsChanged() {
 // the display it is on, or what has been set to replace them. A known pixel geometry is what lets the font stack
 // promote a subpixel-anti-aliased font to a real LCD mask rather than quietly folding it back to grayscale. The props
 // are kept until textSettingsChanged says they may have changed, or the platform clears surfacePropsGen for a window
-// that has moved onto a display set up differently, so that drawing a frame asks the platform nothing.
+// whose display's settings may have, so that drawing a frame asks the platform nothing.
 func (w *Window) surfaceProps() canvassurface.Props {
 	// Offset by one, so that a window's zero generation always means its props are still to be resolved.
 	generation := textSettingsGeneration.Load() + 1

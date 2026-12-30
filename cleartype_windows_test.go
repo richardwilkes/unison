@@ -39,6 +39,12 @@ func w32Monitors() []w32.HMONITOR {
 	return w32TestMonitorList
 }
 
+// w32IsTestDisplayName reports whether name, without its device namespace prefix, is one Windows gives a display.
+// WinDisc is the stand-in for one while a Remote Desktop session is disconnected.
+func w32IsTestDisplayName(name string) bool {
+	return strings.HasPrefix(name, "DISPLAY") || name == "WinDisc"
+}
+
 // TestW32ClearTypeFromValues verifies the reading of a display's ClearType settings: stored in thousandths and
 // hundredths, defaulted to DirectWrite's own defaults when absent, and ignored when out of range, as DirectWrite
 // ignores them.
@@ -75,7 +81,7 @@ func TestW32ReadClearType(t *testing.T) {
 	if name == "" {
 		t.Skip("no primary display")
 	}
-	c.True(strings.HasPrefix(name, "DISPLAY"), name)
+	c.True(w32IsTestDisplayName(name), name)
 	settings := w32ReadClearType(name)
 	c.True(settings.gamma >= 1 && settings.gamma <= 2.2)
 	c.True(settings.contrast >= 0)
@@ -109,8 +115,9 @@ func TestW32MonitorTextSettings(t *testing.T) {
 	}
 	for _, monitor := range monitors {
 		device := w32.MonitorDeviceName(monitor)
-		c.True(strings.HasPrefix(device, `\\.\DISPLAY`), device)
-		want := w32DisplayTextSettings(strings.TrimPrefix(device, `\\.\`), w32.DisplayOrientation(device))
+		name := strings.TrimPrefix(device, `\\.\`)
+		c.True(w32IsTestDisplayName(name), device)
+		want := w32DisplayTextSettings(name, w32.DisplayOrientation(device))
 		c.Equal(want, w32MonitorTextSettings(monitor), device)
 	}
 }
