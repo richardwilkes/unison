@@ -125,6 +125,38 @@ func TestLinuxTextFitting(t *testing.T) {
 	}
 }
 
+// TestLinuxUpdateTextFitting verifies that a change of the desktop's hinting is taken up while running, unless it also
+// changes how glyphs are spaced, and that asking for what is already in use is no change.
+func TestLinuxUpdateTextFitting(t *testing.T) {
+	defer currentTextFitting.Store(currentTextFitting.Load())
+	none := unhintedText()
+	designed := &textFitting{hinting: font.HintingFull, style: font.HintingStyleClassic}
+	whole := &textFitting{hinting: font.HintingFull, style: font.HintingStyleClassic, wholePixels: true}
+	for _, one := range []struct {
+		from, to *textFitting
+		name     string
+		changed  bool
+	}{
+		{name: "hinting off", from: designed, to: none, changed: true},
+		{name: "hinting on", from: none, to: designed, changed: true},
+		{name: "no change", from: designed, to: new(*designed)},
+		{name: "to whole pixels", from: designed, to: whole},
+		{name: "from whole pixels", from: whole, to: none},
+	} {
+		currentTextFitting.Store(one.from)
+		if got := linuxUpdateTextFitting(one.to); got != one.changed {
+			t.Errorf("%s: expected %v, got %v", one.name, one.changed, got)
+		}
+		want := one.from
+		if one.changed {
+			want = one.to
+		}
+		if got := currentTextFitting.Load(); got != want {
+			t.Errorf("%s: expected %+v, got %+v", one.name, want, got)
+		}
+	}
+}
+
 // TestLinuxTextGammaDefault verifies the platform's default, which the application gets without having to ask for it
 // (outside a headless session, which pins its own): text is drawn uncorrected, as the rest of the desktop draws it.
 func TestLinuxTextGammaDefault(t *testing.T) {

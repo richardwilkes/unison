@@ -22,8 +22,8 @@ import (
 // glyphs from their outlines as designed, as on macOS; "classic" fits them to the pixel grid with the font's own
 // instructions as FreeType runs them, as on Linux; and "cleartype" does so as DirectWrite runs them for ClearType, as on
 // Windows. Glyphs are spaced as designed with each of them. Case is ignored, as is any other value. It only changes the
-// default: SetTextHinting still has the last word. It is read as the application starts, and a headless session ignores
-// it.
+// default: SetTextHinting still has the last word. It is read as the application starts and, on Linux, whenever the
+// desktop's settings change. A headless session ignores it.
 const TextHintingEnvKey = "UNISON_FONT_HINTING"
 
 // textFitting is how glyphs are fitted to the pixel grid.
@@ -35,8 +35,9 @@ type textFitting struct {
 }
 
 // currentTextFitting is how every Font fits its glyphs unless SetTextHinting has been called. It is defaultTextFitting,
-// set as the package initializes, then once more on Linux when startup has asked the desktop for its settings. A
-// headless session replaces it with unhintedText, so that text has the same size on every host.
+// set as the package initializes, then again on Linux when startup has asked the desktop for its settings and when they
+// change, unless that would also space glyphs differently (see linuxUpdateTextFitting). A headless session replaces it
+// with unhintedText, so that text has the same size on every host.
 var currentTextFitting atomic.Pointer[textFitting]
 
 // textHintingOverride holds what SetTextHinting asked for, or nil when it has not been called.

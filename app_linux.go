@@ -107,12 +107,30 @@ func linuxRecomputeDarkMode() bool {
 // linuxXSettingsChanged is invoked from the X11 event loop when the XSETTINGS manager's property changes.
 func linuxXSettingsChanged() {
 	themeChanged := x11Conn.RefreshXSettings() && linuxRecomputeDarkMode()
-	if linuxRecomputeTextPixelGeometry() {
-		textSettingsChanged()
-	}
+	linuxRefreshTextSettings()
 	if themeChanged {
 		ThemeChanged()
 	}
+}
+
+// linuxRefreshTextSettings reads again what the desktop asks of text, and has every window redraw if it has changed.
+func linuxRefreshTextSettings() {
+	geometryChanged := linuxRecomputeTextPixelGeometry()
+	if linuxUpdateTextFitting(defaultTextFitting()) || geometryChanged {
+		textSettingsChanged()
+	}
+}
+
+// linuxUpdateTextFitting has glyphs fitted as the desktop now asks for and reports whether that is a change. One that
+// also spaces them differently is left for the next start: text keeps the widths it was laid out with, which the glyphs
+// would no longer match.
+func linuxUpdateTextFitting(fitting *textFitting) bool {
+	current := currentTextFitting.Load()
+	if *fitting == *current || fitting.wholePixels != current.wholePixels {
+		return false
+	}
+	currentTextFitting.Store(fitting)
+	return true
 }
 
 // linuxRecomputeTextPixelGeometry reads the subpixel layout the desktop asks text to be drawn for again and reports

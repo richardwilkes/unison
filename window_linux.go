@@ -1556,9 +1556,7 @@ func x11ProcessEvent(e x11.Event) {
 	// arrives on the root window, so it too must be handled before the per-window dispatch.
 	if cme, ok := e.(*x11.ClientMessageEvent); ok {
 		if handled, changed := x11Conn.XSettingsHandleManagerMessage(cme); handled {
-			if linuxRecomputeTextPixelGeometry() {
-				textSettingsChanged()
-			}
+			linuxRefreshTextSettings()
 			if changed && linuxRecomputeDarkMode() {
 				ThemeChanged()
 			}
