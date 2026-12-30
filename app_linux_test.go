@@ -73,6 +73,12 @@ func TestLinuxPixelGeometryFromRGBA(t *testing.T) {
 		{"", "none", PixelGeometryUnknown},
 		{"none", "rgb", PixelGeometryUnknown},
 		{"bgr", "rgb", PixelGeometryBGRH},
+		{"", "0", PixelGeometryUnknown},
+		{"", "1", PixelGeometryRGBH},
+		{"", "2", PixelGeometryBGRH},
+		{"", "3", PixelGeometryRGBV},
+		{"", "4", PixelGeometryBGRV},
+		{"", "5", PixelGeometryUnknown},
 		{"bogus", "vrgb", PixelGeometryRGBV},
 		{"bogus", "bogus", PixelGeometryUnknown},
 	} {

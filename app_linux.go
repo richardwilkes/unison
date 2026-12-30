@@ -182,22 +182,23 @@ func nativeDefaultTextGamma() (gamma, contrast float32) {
 }
 
 // linuxPixelGeometryFromRGBA maps the desktop's subpixel layout settings to a PixelGeometry. Each is one of "rgb",
-// "bgr", "vrgb", "vbgr" and "none", or empty when not set. XSETTINGS is what GTK-based desktops publish and keep up to
-// date, so it wins over the X resource, which KDE writes and which is otherwise whatever ~/.Xresources was loaded with
-// at login. With neither there is no layout to render for and text stays grayscale, as it does in Qt and GTK
-// applications on a desktop that has configured nothing: guessing RGB would fringe on every panel that is not.
+// "bgr", "vrgb", "vbgr" and "none", or fontconfig's number for it, 1 to 5 in that order, or empty when not set.
+// XSETTINGS is what GTK-based desktops publish and keep up to date, so it wins over the X resource, which KDE writes
+// and which is otherwise whatever ~/.Xresources was loaded with at login. With neither there is no layout to render for
+// and text stays grayscale, as it does in Qt and GTK applications on a desktop that has configured nothing: guessing
+// RGB would fringe on every panel that is not.
 func linuxPixelGeometryFromRGBA(xsettings, xresource string) PixelGeometry {
 	for _, rgba := range []string{xsettings, xresource} {
 		switch rgba {
-		case "rgb":
+		case "rgb", "1":
 			return PixelGeometryRGBH
-		case "bgr":
+		case "bgr", "2":
 			return PixelGeometryBGRH
-		case "vrgb":
+		case "vrgb", "3":
 			return PixelGeometryRGBV
-		case "vbgr":
+		case "vbgr", "4":
 			return PixelGeometryBGRV
-		case "none":
+		case "none", "5":
 			return PixelGeometryUnknown
 		}
 	}

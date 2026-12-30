@@ -90,6 +90,7 @@ func TestParseXResourceRGBA(t *testing.T) {
 	c.Equal("rgb", parseXResourceRGBA("Xft.dpi:\t96\nXft.antialias:\t1\nXft.hinting:\t1\nXft.rgba:\trgb\n"))
 	c.Equal("vbgr", parseXResourceRGBA("Xft.rgba: VBGR"))
 	c.Equal("none", parseXResourceRGBA("Xft.rgba:\tnone\n"))
+	c.Equal("1", parseXResourceRGBA("Xft.rgba:\t1\n"))
 	c.Equal("none", parseXResourceRGBA("Xft.rgba:\trgb\nXft.antialias:\t0\n"))
 	c.Equal("", parseXResourceRGBA("Xft.dpi:\t96\nXcursor.size:\t24\n"))
 	c.Equal("", parseXResourceRGBA(""))

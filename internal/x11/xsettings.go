@@ -276,8 +276,8 @@ loop:
 }
 
 // XResourceRGBA returns the subpixel layout given for text by the Xft.rgba X resource, which is where KDE and a
-// hand-written ~/.Xresources put it, in the same terms as XSettingsRGBA. It is "none" if the Xft.antialias resource
-// turns anti-aliasing off, and the empty string if the layout is not set.
+// hand-written ~/.Xresources put it, in the same terms as XSettingsRGBA or as fontconfig's number for it, 1 to 5. It is
+// "none" if the Xft.antialias resource turns anti-aliasing off, and the empty string if the layout is not set.
 func (c *Conn) XResourceRGBA() string {
 	return parseXResourceRGBA(c.xResources())
 }
