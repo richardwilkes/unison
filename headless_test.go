@@ -1886,3 +1886,32 @@ func TestHeadlessDialogChainFocusesEachDialog(t *testing.T) {
 	c.True(screen.FocusedWindow() == main, "the focus should have returned to the window that started the chain")
 	c.Equal(0, len(screen.Errors()), "nothing should have panicked: %v", screen.Errors())
 }
+
+// TestHeadlessTextPixelGeometry verifies that a headless session reports the same subpixel layout on every host, and
+// that an override still takes precedence over it and can be withdrawn again.
+func TestHeadlessTextPixelGeometry(t *testing.T) {
+	c := check.New(t)
+	screen := startHeadless(t, unison.HeadlessConfig{Width: 100, Height: 100})
+	var detected, overridden, reset unison.PixelGeometry
+	c.True(screen.Do(func() {
+		detected = unison.TextPixelGeometry()
+		unison.SetTextPixelGeometry(unison.PixelGeometryUnknown)
+		overridden = unison.TextPixelGeometry()
+		unison.ResetTextPixelGeometry()
+		reset = unison.TextPixelGeometry()
+	}))
+	c.Equal(unison.PixelGeometryRGBH, detected)
+	c.Equal(unison.PixelGeometryUnknown, overridden)
+	c.Equal(unison.PixelGeometryRGBH, reset)
+}
+
+// TestHeadlessTextGamma verifies that a headless session corrects subpixel text for the same gamma and contrast on
+// every host, rather than for the platform's.
+func TestHeadlessTextGamma(t *testing.T) {
+	c := check.New(t)
+	screen := startHeadless(t, unison.HeadlessConfig{Width: 100, Height: 100})
+	var gamma, contrast float32
+	c.True(screen.Do(func() { gamma, contrast = unison.TextGamma() }))
+	c.Equal(float32(0), gamma)
+	c.Equal(float32(128)/255, contrast) // 0.5, in the font stack's steps
+}

@@ -288,12 +288,14 @@ const (
 	WM_QUIT                        = 18
 	WM_ERASEBKGND                  = 20
 	WM_SHOWWINDOW                  = 24
+	WM_SETTINGCHANGE               = 26
 	WM_SETCURSOR                   = 32
 	WM_MOUSEACTIVATE               = 33
 	WM_GETMINMAXINFO               = 36
 	WM_GETOBJECT                   = 61
 	WM_COPYGLOBALDATA              = 73
 	WM_COPYDATA                    = 74
+	WM_DISPLAYCHANGE               = 126
 	WM_SETICON                     = 128
 	WM_NCPAINT                     = 133
 	WM_NCACTIVATE                  = 134
@@ -648,6 +650,12 @@ type MONITORINFO struct {
 	Flags   uint32
 }
 
+// MONITORINFOEXW https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-monitorinfoexw
+type MONITORINFOEXW struct {
+	MONITORINFO
+	Device [32]uint16
+}
+
 // MSG https://docs.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-msg
 type MSG struct {
 	Hwnd    windows.HWND
@@ -963,6 +971,19 @@ func GetMonitorInfoW(monitor HMONITOR, monitorInfo *MONITORINFO) bool {
 	//nolint:errcheck // The result is enough for our purposes, and the error is not useful.
 	b, _, _ := getMonitorInfoWProc.Call(uintptr(monitor), uintptr(unsafe.Pointer(monitorInfo)))
 	return b&0xff != 0
+}
+
+// MonitorDeviceName returns the name of the display device showing monitor, such as \\.\DISPLAY1, or an empty string
+// if it cannot be determined.
+func MonitorDeviceName(monitor HMONITOR) string {
+	var info MONITORINFOEXW
+	info.size = uint32(unsafe.Sizeof(info))
+	//nolint:errcheck // The result is enough for our purposes, and the error is not useful.
+	b, _, _ := getMonitorInfoWProc.Call(uintptr(monitor), uintptr(unsafe.Pointer(&info)))
+	if b&0xff == 0 {
+		return ""
+	}
+	return windows.UTF16ToString(info.Device[:])
 }
 
 // GetSystemMetrics https://docs.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getsystemmetrics

@@ -123,3 +123,43 @@ func TestPostEmptyEventWakesMainThreadWithoutWindows(t *testing.T) {
 	}
 	c.True(received, "WM_NULL never arrived on the designated main thread's queue")
 }
+
+// TestW32TextPixelGeometry verifies the mapping of the system's font smoothing settings: only ClearType gives a
+// subpixel layout, in the order the tuner recorded or, without a record, the system-wide one, reversed for a display
+// mounted upside down. One turned into portrait has none.
+func TestW32TextPixelGeometry(t *testing.T) {
+	c := check.New(t)
+	const (
+		rgb = w32.FE_FONTSMOOTHINGORIENTATIONRGB
+		bgr = w32.FE_FONTSMOOTHINGORIENTATIONBGR
+	)
+	untuned := w32ClearTypeFromValues(nil)
+	c.Equal(PixelGeometryRGBH, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, rgb, w32.DMDO_DEFAULT, untuned))
+	c.Equal(PixelGeometryBGRH, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, bgr, w32.DMDO_DEFAULT, untuned))
+	c.Equal(PixelGeometryBGRH, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, rgb, w32.DMDO_180, untuned))
+	c.Equal(PixelGeometryRGBH, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, bgr, w32.DMDO_180, untuned))
+	c.Equal(PixelGeometryUnknown, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, rgb, w32.DMDO_90, untuned))
+	c.Equal(PixelGeometryUnknown, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, rgb, w32.DMDO_270, untuned))
+	c.Equal(PixelGeometryUnknown, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGSTANDARD, rgb, w32.DMDO_DEFAULT, untuned))
+	c.Equal(PixelGeometryUnknown, w32TextPixelGeometry(false, w32.FE_FONTSMOOTHINGCLEARTYPE, rgb, w32.DMDO_DEFAULT, untuned))
+
+	// What the tuner recorded for the display wins over the system-wide orientation, in both directions, and can
+	// turn subpixel text off for a display by itself.
+	tuned := w32ClearTypeFromValues
+	c.Equal(PixelGeometryBGRH, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, rgb, w32.DMDO_DEFAULT,
+		tuned(map[string]uint64{w32ClearTypePixelStructure: 2})))
+	c.Equal(PixelGeometryRGBH, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, bgr, w32.DMDO_DEFAULT,
+		tuned(map[string]uint64{w32ClearTypePixelStructure: 1})))
+	c.Equal(PixelGeometryRGBH, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, rgb, w32.DMDO_180,
+		tuned(map[string]uint64{w32ClearTypePixelStructure: 1})))
+	c.Equal(PixelGeometryBGRH, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, bgr, w32.DMDO_180,
+		tuned(map[string]uint64{w32ClearTypePixelStructure: 2})))
+	c.Equal(PixelGeometryUnknown, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, rgb, w32.DMDO_90,
+		tuned(map[string]uint64{w32ClearTypePixelStructure: 1})))
+	c.Equal(PixelGeometryUnknown, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, rgb, w32.DMDO_DEFAULT,
+		tuned(map[string]uint64{w32ClearTypePixelStructure: 0})))
+	c.Equal(PixelGeometryUnknown, w32TextPixelGeometry(true, w32.FE_FONTSMOOTHINGCLEARTYPE, rgb, w32.DMDO_DEFAULT,
+		tuned(map[string]uint64{w32ClearTypePixelStructure: 1, w32ClearTypeLevel: 0})))
+	c.Equal(PixelGeometryUnknown, w32TextPixelGeometry(false, w32.FE_FONTSMOOTHINGCLEARTYPE, rgb, w32.DMDO_DEFAULT,
+		tuned(map[string]uint64{w32ClearTypePixelStructure: 1})))
+}

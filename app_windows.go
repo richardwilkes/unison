@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/richardwilkes/canvas/font"
 	"github.com/richardwilkes/toolbox/v3/errs"
 	"github.com/richardwilkes/toolbox/v3/xio"
 	"github.com/richardwilkes/unison/enums/thememode"
@@ -103,6 +104,59 @@ func nativeIsColorModeTrackingPossible() bool {
 
 func nativeIsDarkModeEnabled() bool {
 	return atomic.LoadUint32(&w32AppUsesLightThemeValue) == 0
+}
+
+// nativeDefaultTextGamma is the correction that matches what DirectWrite draws with the ClearType settings of the
+// primary display. A window takes those of the display it is on instead (Window.nativeTextSettings).
+func nativeDefaultTextGamma() (gamma, contrast float32) {
+	settings := w32DisplayTextSettings(w32PrimaryDisplayName(), w32.PrimaryDisplayOrientation())
+	return settings.gamma, settings.contrast
+}
+
+// nativeTextPixelGeometry reports what ClearType is set up for on the primary display, which is the layout the
+// ClearType tuner settled on for that panel and the one every other application there is drawing text for. A window
+// takes the layout of the display it is on instead (Window.nativeTextSettings).
+func nativeTextPixelGeometry() (geometry PixelGeometry, final bool) {
+	return w32DisplayTextSettings(w32PrimaryDisplayName(), w32.PrimaryDisplayOrientation()).geometry, true
+}
+
+// w32TextPixelGeometry maps the system's font smoothing settings, the rotation of a display and what the ClearType
+// tuner recorded for it to the subpixel layout text should be rendered for there. The tuner's record is the more
+// specific and wins where it says anything: it is per display, where the system-wide orientation is one answer for
+// all of them, and it can say that a display has no usable layout at all.
+func w32TextPixelGeometry(smoothing bool, smoothingType, orientation, rotation uint32, tuned w32ClearType) PixelGeometry {
+	if !smoothing || smoothingType != w32.FE_FONTSMOOTHINGCLEARTYPE || tuned.level == 0 || tuned.pixelStructure == 0 {
+		return PixelGeometryUnknown
+	}
+	bgr := orientation == w32.FE_FONTSMOOTHINGORIENTATIONBGR
+	switch rotation {
+	case w32.DMDO_DEFAULT:
+	case w32.DMDO_180:
+		// The setting describes the panel the right way up; upside down, its stripes run in the opposite order.
+		bgr = !bgr
+	default:
+		// In portrait the stripes are stacked vertically. GDI's ClearType carries on as though they were not, and
+		// which of the two vertical orders a quarter turn produces depends on which way the driver counts it, so
+		// rather than risk colored fringes, fall back to grayscale.
+		return PixelGeometryUnknown
+	}
+	if tuned.pixelStructure > 0 {
+		// The tuner recorded what the user picked on the display as it is mounted, so it is not reversed. Neither is
+		// the primary display's record when it stands in for one this display lacks: that may be wrong for a display
+		// mounted the other way up, but it is what DirectWrite does, and so what other applications draw there.
+		bgr = tuned.pixelStructure == 2
+	}
+	if bgr {
+		return PixelGeometryBGRH
+	}
+	return PixelGeometryRGBH
+}
+
+// nativeTextFitting is how DirectWrite fits ClearType text: it runs the font's TrueType instructions as its ClearType
+// interpreter does, following the font's gasp table and leaving the horizontal moves of fonts written for ClearType
+// unrounded, and its text layouts space the glyphs as designed.
+func nativeTextFitting() *textFitting {
+	return &textFitting{hinting: font.HintingFull, style: font.HintingStyleClearType}
 }
 
 func nativeDoubleClickInterval() time.Duration {

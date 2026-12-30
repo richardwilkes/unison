@@ -117,6 +117,7 @@ func (s *headlessState) beginStartup() error {
 	// and take the standard actions out of the way, since any built before the session carry the host's menu command
 	// key.
 	s.priorPlatformNeutral = mod.SetPlatformNeutral(true)
+	s.priorTextFitting = currentTextFitting.Swap(s.textFitting())
 	s.priorMouseWheelMultiplier = MouseWheelMultiplier
 	MouseWheelMultiplier = platformNeutralMouseWheelMultiplier
 	s.priorAXPolicy = currentAXPolicy()
@@ -222,6 +223,22 @@ func (s *headlessState) isColorModeTrackingPossible() bool {
 
 func (s *headlessState) isDarkModeEnabled() bool {
 	return s.darkMode
+}
+
+// textPixelGeometry is always horizontal RGB, the layout of nearly every desktop panel, so that the pixels a test reads
+// back do not depend on how the machine running it happens to be configured.
+func (s *headlessState) textPixelGeometry() PixelGeometry {
+	return PixelGeometryRGBH
+}
+
+// textGamma is always the font stack's own default correction, for the same reason.
+func (s *headlessState) textGamma() (gamma, contrast float32) {
+	return headlessTextGamma, headlessTextContrast
+}
+
+// textFitting is always none, so that text has the same size on every host.
+func (s *headlessState) textFitting() *textFitting {
+	return unhintedText()
 }
 
 // headlessDoubleClickInterval is the maximum delay between clicks that still registers as a double-click. It matches

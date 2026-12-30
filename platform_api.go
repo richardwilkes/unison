@@ -137,6 +137,32 @@ func apiIsDarkModeEnabled() bool {
 	return nativeIsDarkModeEnabled()
 }
 
+// apiTextPixelGeometry is the subpixel layout of the primary display, or of the whole desktop where the platform has
+// only the one. A window asks for that of the display it is on through apiTextSettings.
+func apiTextPixelGeometry() (geometry PixelGeometry, final bool) {
+	if hs := activeHeadless(); hs != nil {
+		return hs.textPixelGeometry(), true
+	}
+	return nativeTextPixelGeometry()
+}
+
+// apiDefaultTextGamma is the platform's gamma and contrast for the primary display, or for the whole desktop where the
+// platform has only the one. A window asks for those of the display it is on through apiTextSettings.
+func apiDefaultTextGamma() (gamma, contrast float32) {
+	if hs := activeHeadless(); hs != nil {
+		return hs.textGamma()
+	}
+	return nativeDefaultTextGamma()
+}
+
+// apiTextFitting is how the platform fits the glyphs of its own text to the pixel grid.
+func apiTextFitting() *textFitting {
+	if hs := activeHeadless(); hs != nil {
+		return hs.textFitting()
+	}
+	return nativeTextFitting()
+}
+
 func apiDoubleClickInterval() time.Duration {
 	if hs := activeHeadless(); hs != nil {
 		return hs.doubleClickInterval()
@@ -502,6 +528,15 @@ func (w *Window) apiBackingScale() geom.Point {
 		return hw.backingScale()
 	}
 	return w.nativeBackingScale()
+}
+
+// apiTextSettings returns the platform's subpixel layout, gamma and contrast for the display the window is on, and
+// whether that answer is final, as apiTextPixelGeometry's is.
+func (w *Window) apiTextSettings() (geometry PixelGeometry, gamma, contrast float32, final bool) {
+	if hw := w.wnd.hw; hw != nil {
+		return hw.textSettings()
+	}
+	return w.nativeTextSettings()
 }
 
 func (w *Window) apiMinimize() {

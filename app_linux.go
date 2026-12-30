@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/richardwilkes/canvas/font"
 	"github.com/richardwilkes/toolbox/v3/errs"
 	"github.com/richardwilkes/toolbox/v3/xos"
 	"github.com/richardwilkes/toolbox/v3/xreflect"
@@ -31,6 +32,9 @@ var (
 	linuxDarkModeEnabled    atomic.Bool
 	linuxPortalHasValue     atomic.Bool
 	linuxPortalValue        atomic.Uint32 // 0 = no preference, 1 = prefer dark, 2 = prefer light
+	// linuxTextPixelGeometry is the subpixel layout the desktop asked for, offset by one so that the zero value means
+	// the desktop has not been asked yet.
+	linuxTextPixelGeometry atomic.Int32
 )
 
 func nativeBeginStartup() error {
@@ -49,6 +53,8 @@ func nativeLateInit() {
 	//   2. XSETTINGS, the GTK theme published over X11 (Cinnamon, MATE, XFCE, Budgie, GNOME on X11, ...).
 	// The portal is the modern cross-desktop standard; XSETTINGS covers desktops that do not implement it.
 	x11Conn.InitXSettings()
+	linuxRecomputeTextPixelGeometry()
+	currentTextFitting.Store(defaultTextFitting())
 	if value, ok := x11.ReadColorScheme(); ok {
 		linuxPortalValue.Store(value)
 		linuxPortalHasValue.Store(true)
@@ -100,9 +106,38 @@ func linuxRecomputeDarkMode() bool {
 
 // linuxXSettingsChanged is invoked from the X11 event loop when the XSETTINGS manager's property changes.
 func linuxXSettingsChanged() {
-	if x11Conn.RefreshXSettings() && linuxRecomputeDarkMode() {
+	themeChanged := x11Conn.RefreshXSettings() && linuxRecomputeDarkMode()
+	linuxRefreshTextSettings()
+	if themeChanged {
 		ThemeChanged()
 	}
+}
+
+// linuxRefreshTextSettings reads again what the desktop asks of text, and has every window redraw if it has changed.
+func linuxRefreshTextSettings() {
+	geometryChanged := linuxRecomputeTextPixelGeometry()
+	if linuxUpdateTextFitting(defaultTextFitting()) || geometryChanged {
+		textSettingsChanged()
+	}
+}
+
+// linuxUpdateTextFitting has glyphs fitted as the desktop now asks for and reports whether that is a change. One that
+// also spaces them differently is left for the next start: text keeps the widths it was laid out with, which the glyphs
+// would no longer match.
+func linuxUpdateTextFitting(fitting *textFitting) bool {
+	current := currentTextFitting.Load()
+	if *fitting == *current || fitting.wholePixels != current.wholePixels {
+		return false
+	}
+	currentTextFitting.Store(fitting)
+	return true
+}
+
+// linuxRecomputeTextPixelGeometry reads the subpixel layout the desktop asks text to be drawn for again and reports
+// whether it has changed.
+func linuxRecomputeTextPixelGeometry() bool {
+	geometry := int32(linuxPixelGeometryFromRGBA(x11Conn.XSettingsRGBA(), x11Conn.XResourceRGBA())) + 1
+	return linuxTextPixelGeometry.Swap(geometry) != geometry
 }
 
 // nativeFilesRequestedAtLaunch returns nil, since files requested at launch arrive on the command line here.
@@ -145,6 +180,82 @@ func nativeIsColorModeTrackingPossible() bool {
 
 func nativeIsDarkModeEnabled() bool {
 	return linuxDarkModeEnabled.Load()
+}
+
+// nativeTextPixelGeometry reports the subpixel layout the desktop has configured for text. That is not known until
+// nativeLateInit has asked, which takes the connection to the X server; before then the answer is that there is none,
+// and is not final.
+func nativeTextPixelGeometry() (geometry PixelGeometry, final bool) {
+	if v := linuxTextPixelGeometry.Load(); v != 0 {
+		return PixelGeometry(v - 1), true
+	}
+	return PixelGeometryUnknown, false
+}
+
+// nativeDefaultTextGamma is no correction at all -- a gamma of 1 and no contrast -- which is what the rest of a Linux
+// desktop draws: FreeType hands its clients plain coverage and leaves gamma to them, and neither Qt nor GTK applies any
+// to ordinary text.
+func nativeDefaultTextGamma() (gamma, contrast float32) {
+	return 1, 0
+}
+
+// linuxPixelGeometryFromRGBA maps the desktop's subpixel layout settings to a PixelGeometry. Each is one of "rgb",
+// "bgr", "vrgb", "vbgr" and "none", or fontconfig's number for it, 1 to 5 in that order, or empty when not set.
+// XSETTINGS is what GTK-based desktops publish and keep up to date, so it wins over the X resource, which KDE writes
+// and which is otherwise whatever ~/.Xresources was loaded with at login. With neither there is no layout to render for
+// and text stays grayscale, as it does in Qt and GTK applications on a desktop that has configured nothing: guessing
+// RGB would fringe on every panel that is not.
+func linuxPixelGeometryFromRGBA(xsettings, xresource string) PixelGeometry {
+	for _, rgba := range []string{xsettings, xresource} {
+		switch rgba {
+		case "rgb", "1":
+			return PixelGeometryRGBH
+		case "bgr", "2":
+			return PixelGeometryBGRH
+		case "vrgb", "3":
+			return PixelGeometryRGBV
+		case "vbgr", "4":
+			return PixelGeometryBGRV
+		case "none", "5":
+			return PixelGeometryUnknown
+		}
+	}
+	return PixelGeometryUnknown
+}
+
+// nativeTextFitting is what the desktop has configured for text. That takes the connection to the X server, so before
+// Start it is what a desktop that has configured nothing gets.
+func nativeTextFitting() *textFitting {
+	if x11Conn == nil {
+		return linuxTextFitting("", "", 1)
+	}
+	scale, err := x11Conn.ContentScale()
+	if err != nil {
+		scale = 1
+	}
+	return linuxTextFitting(x11Conn.XSettingsHintStyle(), x11Conn.XResourceHintStyle(), scale)
+}
+
+// linuxTextFitting maps the desktop's hint style settings, each a fontconfig name or number or empty when not set, to
+// how Qt fits text for them, with XSETTINGS winning over the X resource as it does for the subpixel layout. Medium and
+// full hinting space glyphs by whole pixels, but not on a scaled display, as text is laid out before it is scaled and
+// the pixels would not be the screen's. Slight hinting, the default, spaces them as designed. FreeType does that one
+// with its auto-hinter, which there is none of here, so the font's instructions stand in for it: as FreeType runs them,
+// they too move the outlines little but vertically.
+func linuxTextFitting(xsettings, xresource string, scale float32) *textFitting {
+	fitting := &textFitting{hinting: font.HintingFull, style: font.HintingStyleClassic}
+	for _, hintStyle := range []string{xsettings, xresource} {
+		switch hintStyle {
+		case "hintnone", "0":
+			return unhintedText()
+		case "hintslight", "1":
+			return fitting
+		case "hintmedium", "2", "hintfull", "3":
+			fitting.wholePixels = scale == 1
+			return fitting
+		}
+	}
+	return fitting
 }
 
 func nativeDoubleClickInterval() time.Duration {

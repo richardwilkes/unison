@@ -71,6 +71,8 @@ type nativeWindow struct {
 	presentWidth  int
 	presentHeight int
 	wnd           windows.HWND
+	// textMonitor is the display the window's text settings were last read for; see w32CheckTextMonitor.
+	textMonitor   w32.HMONITOR
 	bigIcon       w32.HICON
 	smallIcon     w32.HICON
 	highSurrogate uint16
@@ -510,12 +512,19 @@ func w32WndProc(hWnd windows.HWND, uMsg uint32, wParam w32.WPARAM, lParam w32.LP
 				w.lastHeight = height
 				w.resized()
 			}
+			w.w32CheckTextMonitor()
 			w.w32RefreshAccessibilityGeometry()
 			return 0
 		case w32.WM_MOVE:
 			w.moved()
+			w.w32CheckTextMonitor()
 			w.w32RefreshAccessibilityGeometry()
 			return 0
+		case w32.WM_SETTINGCHANGE, w32.WM_DISPLAYCHANGE:
+			// A change to the font smoothing settings is announced with a WM_SETTINGCHANGE, and a display that is
+			// rotated, added or removed with a WM_DISPLAYCHANGE. Every window is sent both, and for much else besides,
+			// so each looks after itself. Both carry on to DefWindowProc.
+			w.w32RefreshTextSettings()
 		case w32.WM_SIZING:
 			return 1
 		case w32.WM_GETMINMAXINFO:
@@ -1135,6 +1144,37 @@ func (w *Window) nativeCursorPosition() geom.Point {
 func (w *Window) nativeBackingScale() geom.Point {
 	dpi := w.w32DPI()
 	return geom.NewPoint(float32(dpi)/96.0, float32(dpi)/96.0)
+}
+
+// nativeTextSettings returns the text settings of the display the window is on, which ClearType keeps for each
+// display, and remembers the display so that w32CheckTextMonitor can tell when the window leaves it.
+func (w *Window) nativeTextSettings() (geometry PixelGeometry, gamma, contrast float32, final bool) {
+	monitor := w32.MonitorFromWindow(w.wnd.wnd, w32.MONITOR_DEFAULTTONEAREST)
+	w.wnd.textMonitor = monitor
+	settings := w32MonitorTextSettings(monitor)
+	return settings.geometry, settings.gamma, settings.contrast, true
+}
+
+// w32CheckTextMonitor has the window take the text settings of another display when it has been moved onto one, or
+// resized until most of it is there. Two displays at the same DPI send no WM_DPICHANGED between them, so this has to be
+// checked on every move and resize. A window that has yet to read any settings has none to replace.
+func (w *Window) w32CheckTextMonitor() {
+	if w.wnd.textMonitor != 0 && w32.MonitorFromWindow(w.wnd.wnd, w32.MONITOR_DEFAULTTONEAREST) != w.wnd.textMonitor {
+		w.w32RefreshTextSettings()
+	}
+}
+
+// w32RefreshTextSettings reads the text settings of the display the window is on again, and has the window redraw if
+// they change what it is drawn with. A window that has yet to read any does so when it is first drawn.
+func (w *Window) w32RefreshTextSettings() {
+	if w.surfacePropsGen == 0 {
+		return
+	}
+	prior := w.lastSurfaceProps
+	w.surfacePropsGen = 0 // has surfaceProps resolve them again
+	if w.surfaceProps() != prior {
+		w.MarkForRedraw()
+	}
 }
 
 // w32DPI returns the effective DPI for the window. GetDpiForWindow only exists as of the Windows 10 Anniversary Update

@@ -523,6 +523,13 @@ func (w *Window) nativeBackingScale() geom.Point {
 	return w.wnd.view.BackingScale()
 }
 
+// nativeTextSettings are the same for every window, as macOS gives no subpixel layout for any display.
+func (w *Window) nativeTextSettings() (geometry PixelGeometry, gamma, contrast float32, final bool) {
+	geometry, final = nativeTextPixelGeometry()
+	gamma, contrast = nativeDefaultTextGamma()
+	return geometry, gamma, contrast, final
+}
+
 func (w *Window) nativeMinimize() {
 	w.wnd.wnd.Miniaturize()
 }
