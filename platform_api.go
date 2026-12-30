@@ -155,6 +155,14 @@ func apiDefaultTextGamma() (gamma, contrast float32) {
 	return nativeDefaultTextGamma()
 }
 
+// apiTextFitting is how the platform fits the glyphs of its own text to the pixel grid.
+func apiTextFitting() *textFitting {
+	if hs := activeHeadless(); hs != nil {
+		return hs.textFitting()
+	}
+	return nativeTextFitting()
+}
+
 func apiDoubleClickInterval() time.Duration {
 	if hs := activeHeadless(); hs != nil {
 		return hs.doubleClickInterval()

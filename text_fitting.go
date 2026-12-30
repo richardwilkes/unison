@@ -85,13 +85,13 @@ func activeTextFitting() *textFitting {
 	return currentTextFitting.Load()
 }
 
-// defaultTextFitting imitates the platform's own text (nativeTextFitting), unless TextHintingEnvKey asks for something
+// defaultTextFitting imitates the platform's own text (apiTextFitting), unless TextHintingEnvKey asks for something
 // else.
 func defaultTextFitting() *textFitting {
 	if fitting := textFittingFromEnv(os.Getenv(TextHintingEnvKey)); fitting != nil {
 		return fitting
 	}
-	return nativeTextFitting()
+	return apiTextFitting()
 }
 
 // textFittingFromEnv returns the fitting a value of TextHintingEnvKey asks for, or nil if it asks for none.

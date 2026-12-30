@@ -134,7 +134,7 @@ func TestTextHintingEnv(t *testing.T) {
 		t.Setenv(TextHintingEnvKey, one.value)
 		want := one.want
 		if want == nil {
-			want = nativeTextFitting()
+			want = apiTextFitting()
 		}
 		c.Equal(want, defaultTextFitting(), "%q", one.value)
 	}

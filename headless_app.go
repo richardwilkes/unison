@@ -117,7 +117,7 @@ func (s *headlessState) beginStartup() error {
 	// and take the standard actions out of the way, since any built before the session carry the host's menu command
 	// key.
 	s.priorPlatformNeutral = mod.SetPlatformNeutral(true)
-	s.priorTextFitting = currentTextFitting.Swap(unhintedText())
+	s.priorTextFitting = currentTextFitting.Swap(s.textFitting())
 	s.priorMouseWheelMultiplier = MouseWheelMultiplier
 	MouseWheelMultiplier = platformNeutralMouseWheelMultiplier
 	s.priorAXPolicy = currentAXPolicy()
@@ -234,6 +234,11 @@ func (s *headlessState) textPixelGeometry() PixelGeometry {
 // textGamma is always the font stack's own default correction, for the same reason.
 func (s *headlessState) textGamma() (gamma, contrast float32) {
 	return headlessTextGamma, headlessTextContrast
+}
+
+// textFitting is always none, so that text has the same size on every host.
+func (s *headlessState) textFitting() *textFitting {
+	return unhintedText()
 }
 
 // headlessDoubleClickInterval is the maximum delay between clicks that still registers as a double-click. It matches
