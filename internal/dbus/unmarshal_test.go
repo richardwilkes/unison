@@ -102,8 +102,11 @@ func TestUnmarshalObjectPathArray(t *testing.T) {
 
 // bytesAllocated returns how many bytes f allocated. The garbage collector is run first so that nothing left over from
 // earlier work is charged to f, and a test that uses this must not be parallel: every goroutine's allocations are
-// counted together, so anything else running at the same time would be counted as well.
+// counted together, so anything else running at the same time would be counted as well. GOMAXPROCS is 1 meanwhile, as
+// it is for [testing.AllocsPerRun]: that collection empties every [sync.Pool], and the first use of one afterwards,
+// such as fmt's when an error is built, allocates 128 bytes per P, which would make the result depend on the machine.
 func bytesAllocated(f func()) uint64 {
+	defer runtime.GOMAXPROCS(runtime.GOMAXPROCS(1))
 	var before, after runtime.MemStats
 	runtime.GC()
 	runtime.ReadMemStats(&before)
