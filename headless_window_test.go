@@ -10,11 +10,14 @@
 package unison
 
 import (
+	"image"
+	"image/color"
 	"testing"
 
 	"github.com/richardwilkes/toolbox/v3/check"
 	"github.com/richardwilkes/toolbox/v3/geom"
 	"github.com/richardwilkes/unison/enums/mod"
+	"github.com/richardwilkes/unison/enums/paintstyle"
 )
 
 // TestHeadlessRaiseKeepsTiers verifies that raising a window puts it at the top of its own tier of the z-order, with
@@ -184,4 +187,59 @@ func TestHeadlessPressOutsideMenuStackClosesIt(t *testing.T) {
 	c.True(screen.Do(func() { pressed = openAtPress }))
 	c.Equal([]int{0}, pressed, "the press reaches the other window once the menus have closed")
 	c.Equal(0, len(screen.Errors()), "nothing should have panicked: %v", screen.Errors())
+}
+
+// TestHeadlessCaptureDuringDraw verifies that a capture made while a window is drawing returns the frame it last
+// presented rather than the one in progress.
+func TestHeadlessCaptureDuringDraw(t *testing.T) {
+	c := check.New(t)
+	ink := RGB(255, 0, 0)
+	var wnd *Window
+	var during *image.NRGBA
+	var armed bool
+	screen := startHeadlessTest(t, HeadlessConfig{Width: 100, Height: 100},
+		StartupFinishedCallback(func() {
+			wnd = newHeadlessTestWindow(t, "mid-draw", geom.NewRect(0, 0, 50, 50))
+			wnd.Content().DrawCallback = func(gc *Canvas, rect geom.Rect) {
+				gc.DrawRect(rect, ink.Paint(gc, rect, paintstyle.Fill))
+				if armed {
+					armed = false
+					during = ActiveHeadlessScreen().CaptureWindow(wnd)
+				}
+			}
+		}))
+	c.NotNil(wnd)
+	screen.Sync()
+	c.True(screen.Do(func() {
+		ink = RGB(0, 0, 255)
+		armed = true
+		wnd.MarkForRedraw()
+		wnd.FlushDrawing()
+	}))
+	c.NotNil(during)
+	c.Equal(color.NRGBA{R: 255, A: 255}, during.NRGBAAt(25, 25), "the frame on the screen is still the red one")
+	c.Equal(color.NRGBA{B: 255, A: 255}, screen.CaptureWindow(wnd).NRGBAAt(25, 25))
+}
+
+// BenchmarkHeadlessRedraw measures redrawing a large window that is never captured.
+func BenchmarkHeadlessRedraw(b *testing.B) {
+	screen, err := StartHeadless(HeadlessConfig{Width: 1400, Height: 900})
+	if err != nil {
+		b.Fatalf("unable to start headless session: %v", err)
+	}
+	b.Cleanup(screen.Stop)
+	screen.Do(func() {
+		w, wErr := NewWindow("redraw")
+		if wErr != nil {
+			b.Errorf("unable to create window: %v", wErr)
+			return
+		}
+		w.SetContentRect(geom.NewRect(0, 0, 1400, 900))
+		w.Show()
+		b.ReportAllocs()
+		for b.Loop() {
+			w.MarkForRedraw()
+			w.FlushDrawing()
+		}
+	})
 }

@@ -2285,7 +2285,7 @@ func TestHeadlessCaptureWindowRefusals(t *testing.T) {
 
 	second := startHeadlessTest(t, HeadlessConfig{Width: 200, Height: 200})
 	c.Nil(second.CaptureWindow(drawn), "a window from an earlier session does not belong to this one")
-	c.NotNil(headlessWindowFor(drawn).frame, "the frame is still there; it is the session check that refuses it")
+	c.NotNil(headlessWindowFor(drawn).pixels, "the frame is still there; it is the session check that refuses it")
 }
 
 // TestHeadlessNegativePositionCapture verifies that a window placed partly off the top-left of the screen is composited

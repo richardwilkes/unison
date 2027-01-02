@@ -27,7 +27,8 @@ import (
 type headlessWindow struct {
 	hs            *headlessState
 	w             *Window
-	frame         *image.RGBA
+	pixels        *raster.Pixmap // the frame last presented, nil until the first draw
+	frame         *image.RGBA    // pixels converted for a capture, nil until one asks and again after each draw
 	cursor        *Cursor
 	axTree        *accessibility.Tree
 	title         string
@@ -447,14 +448,34 @@ func (hw *headlessWindow) startDragRefused() {
 
 // presentCPUPixels adopts the freshly rendered frame as what is now "on the screen" for this window.
 func (hw *headlessWindow) presentCPUPixels(pixels *raster.Pixmap) {
-	// RGBA8888Bytes hands back a newly allocated copy in memory byte order (R, G, B, A per pixel) with the color
-	// channels already multiplied by alpha, which is exactly image.RGBA's layout, so the bytes are adopted as they
-	// are. The copy matters: the pixmap itself is reused by the next draw.
-	hw.frame = &image.RGBA{
-		Pix:    pixels.RGBA8888Bytes(),
-		Stride: 4 * int(pixels.Width),
-		Rect:   image.Rect(0, 0, int(pixels.Width), int(pixels.Height)),
+	if hw.pixels == nil || hw.pixels.Width != pixels.Width || hw.pixels.Height != pixels.Height {
+		hw.pixels = raster.NewPixmap(pixels.Width, pixels.Height)
 	}
+	// The copy matters: the next draw renders into pixels, and a capture made while it does must still get this
+	// frame. Most frames are never captured, so the words are copied as they are, into a buffer that is reused, and
+	// presentedFrame converts them only when a capture asks.
+	width := int(pixels.Width)
+	stride := int(pixels.RowPixels)
+	for y := range int(pixels.Height) {
+		copy(hw.pixels.Pix[y*width:(y+1)*width], pixels.Pix[y*stride:])
+	}
+	hw.frame = nil
+}
+
+// presentedFrame returns the frame the window last presented, or nil if it has never drawn. The image is shared by
+// every caller until the next frame is presented, so it must not be modified.
+func (hw *headlessWindow) presentedFrame() *image.RGBA {
+	if hw.frame == nil && hw.pixels != nil {
+		// RGBA8888Bytes hands back a newly allocated copy in memory byte order (R, G, B, A per pixel) with the color
+		// channels already multiplied by alpha, which is exactly image.RGBA's layout, so the bytes are adopted as they
+		// are.
+		hw.frame = &image.RGBA{
+			Pix:    hw.pixels.RGBA8888Bytes(),
+			Stride: 4 * int(hw.pixels.Width),
+			Rect:   image.Rect(0, 0, int(hw.pixels.Width), int(hw.pixels.Height)),
+		}
+	}
+	return hw.frame
 }
 
 // The z-order stack runs back to front: the last entry is the topmost window. Only windows that are currently visible

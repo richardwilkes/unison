@@ -792,10 +792,12 @@ func (s *HeadlessScreen) CaptureWindow(w *Window) *image.NRGBA {
 		// A window keeps its headless backing for life, so one retained from an earlier session still has a backing,
 		// and a frame in it; the check against the session is what keeps that frame from being handed out here.
 		hw := headlessWindowFor(w)
-		if hw == nil || hw.hs != s || hw.frame == nil {
+		if hw == nil || hw.hs != s {
 			return
 		}
-		result = toNRGBA(hw.frame)
+		if frame := hw.presentedFrame(); frame != nil {
+			result = toNRGBA(frame)
+		}
 	})
 	return result
 }
@@ -900,11 +902,15 @@ func (s *headlessState) captureScreen() *image.NRGBA {
 	draw.Draw(dst, bounds, image.NewUniform(s.cfg.Background), image.Point{}, draw.Src)
 	for _, w := range s.stack { // back to front, so later windows paint over earlier ones
 		hw := headlessWindowFor(w)
-		if hw == nil || !hw.visible || w.minimized || hw.frame == nil {
+		if hw == nil || !hw.visible || w.minimized {
+			continue
+		}
+		frame := hw.presentedFrame()
+		if frame == nil {
 			continue
 		}
 		origin := image.Pt(int(math.Floor(float64(hw.rect.X*scale))), int(math.Floor(float64(hw.rect.Y*scale))))
-		draw.Draw(dst, hw.frame.Bounds().Add(origin), hw.frame, image.Point{}, draw.Over)
+		draw.Draw(dst, frame.Bounds().Add(origin), frame, image.Point{}, draw.Over)
 	}
 	return toNRGBA(dst)
 }
