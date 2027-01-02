@@ -1244,3 +1244,60 @@ func TestTextDrawStaysWithinExtents(t *testing.T) {
 	c.True(inkBottom <= int32(xmath.Ceil(boxTop+txt.Height())), "ink bottom %d below box bottom %v", inkBottom,
 		boxTop+txt.Height())
 }
+
+func TestTextLayoutBreakToWidthCJK(t *testing.T) {
+	dec := monoDec()
+	for _, tc := range []struct {
+		name     string
+		str      string
+		expected []string
+		width    float32
+	}{
+		{
+			name:     "breaks Chinese characters",
+			str:      "一二三四五六七八",
+			width:    25,
+			expected: []string{"一二", "三四", "五六", "七八"},
+		},
+		{
+			name:     "keeps Latin words intact among CJK",
+			str:      "中文English文字",
+			width:    55,
+			expected: []string{"中文", "English", "文字"},
+		},
+		{
+			name:     "breaks Japanese kanji and kana",
+			str:      "日本語テスト",
+			width:    35,
+			expected: []string{"日本語", "テスト"},
+		},
+		{
+			name:     "breaks Hangul and Bopomofo",
+			str:      "한글ㄅㄆ",
+			width:    25,
+			expected: []string{"한글", "ㄅㄆ"},
+		},
+		{
+			name:     "narrower than a single CJK rune still makes progress",
+			str:      "一二三",
+			width:    5,
+			expected: []string{"一", "二", "三"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := check.New(t)
+			txt := NewTextFromRunes([]rune(tc.str), dec)
+			for i := range txt.widths {
+				txt.widths[i] = 10
+			}
+			txt.extents.Width = -1
+
+			lines := txt.BreakToWidth(tc.width)
+			actual := make([]string, len(lines))
+			for i, line := range lines {
+				actual[i] = line.String()
+			}
+			c.Equal(tc.expected, actual)
+		})
+	}
+}

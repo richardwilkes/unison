@@ -381,7 +381,7 @@ func (t *Text) BreakToWidth(width float32) []*Text {
 			for i < len(t.runes) && !isWordBreak(t.runes[i]) {
 				i++
 			}
-			if i < len(t.runes) && isWordBreak(t.runes[i]) {
+			if i < len(t.runes) && isWordBreak(t.runes[i]) && (i == start || !isCJK(t.runes[i])) {
 				i++
 			}
 			for i < len(t.runes) && isBreakableSpace(t.runes[i]) {
@@ -395,7 +395,11 @@ func (t *Text) BreakToWidth(width float32) []*Text {
 }
 
 func isWordBreak(ch rune) bool {
-	return isBreakableSpace(ch) || ch == '/' || ch == '\\'
+	return isBreakableSpace(ch) || ch == '/' || ch == '\\' || isCJK(ch)
+}
+
+func isCJK(ch rune) bool {
+	return unicode.In(ch, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul, unicode.Bopomofo)
 }
 
 // isBreakableSpace reports whether ch is whitespace other than the no-break spaces U+00A0, U+2007 and U+202F.
